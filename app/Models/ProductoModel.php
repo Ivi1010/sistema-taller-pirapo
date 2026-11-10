@@ -11,10 +11,8 @@ class ProductoModel extends Model
 
     protected $allowedFields = [
         'id_categoria',
-        'nombre_producto',
-        'unidad_medida',
-        'precio_compra',
-        'precio_venta'
+        'id_unidad_base',
+        'nombre_producto'
     ];
 
     protected $returnType = 'array';

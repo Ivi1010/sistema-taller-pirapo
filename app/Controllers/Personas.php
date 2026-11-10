@@ -1,344 +1,354 @@
-<?php 
+<?php
 
-namespace App\Controllers; 
+namespace App\Controllers;
 
-use App\Models\PersonaModel; 
-use App\Models\RolModel; 
-use App\Models\PersonaRolModel; 
+use App\Models\PersonaModel;
+use App\Models\RolModel;
+use App\Models\PersonaRolModel;
 use App\Models\CursoModel;
 use App\Models\InscripcionModel;
 
-class Personas extends BaseController 
-{ 
-    protected $personaModel; 
-    protected $rolModel; 
-    protected $personaRolModel; 
+class Personas extends BaseController
+{
+    protected $personaModel;
+    protected $rolModel;
+    protected $personaRolModel;
     protected $cursoModel;
     protected $inscripcionModel;
 
-    public function __construct() 
-    { 
-        $this->personaModel = new PersonaModel(); 
-        $this->rolModel = new RolModel(); 
-        $this->personaRolModel = new PersonaRolModel(); 
+    public function __construct()
+    {
+        $this->personaModel = new PersonaModel();
+        $this->rolModel = new RolModel();
+        $this->personaRolModel = new PersonaRolModel();
         $this->cursoModel = new CursoModel();
         $this->inscripcionModel = new InscripcionModel();
-    } 
-
-public function index()
-{
-    $personas = $this->personaModel
-        ->select('
-            persona.*,
-            GROUP_CONCAT(DISTINCT rol.nombre_rol SEPARATOR ", ") AS roles,
-            MAX(curso.nombre_curso) AS nombre_curso,
-            MAX(inscripcion.estado) AS estado_inscripcion
-        ')
-        ->join(
-            'persona_rol',
-            'persona_rol.id_persona = persona.id_persona',
-            'left'
-        )
-        ->join(
-            'rol',
-            'rol.id_rol = persona_rol.id_rol',
-            'left'
-        )
-        ->join(
-            'inscripcion',
-            'inscripcion.id_persona = persona.id_persona',
-            'left'
-        )
-        ->join(
-            'curso',
-            'curso.id_curso = inscripcion.id_curso',
-            'left'
-        )
-        ->groupBy('persona.id_persona')
-        ->findAll();
-
-    $data = [
-        'personas' => $personas
-    ];
-
-    return view('personas/index', $data);
-}
-public function nueva()
-{
-    $data = [
-        'roles'  => $this->rolModel->findAll(),
-        'cursos' => $this->cursoModel->findAll()
-    ];
-
-    return view('personas/nueva', $data);
-}
-
-public function guardar()
-{
-    // ==========================================
-    // 1. GUARDAR PERSONA
-    // ==========================================
-
-    $datos = [
-        'cedula'    => $this->request->getPost('cedula'),
-        'nombre'    => $this->request->getPost('nombre'),
-        'apellido'  => $this->request->getPost('apellido'),
-        'telefono'  => $this->request->getPost('telefono'),
-        'direccion' => $this->request->getPost('direccion')
-    ];
-
-    $this->personaModel->insert($datos);
-
-    // Obtener ID de la persona recién creada
-    $idPersona = $this->personaModel->getInsertID();
-
+    }
 
     // ==========================================
-    // 2. OBTENER LOS ROLES SELECCIONADOS
+    // LISTAR PERSONAS
     // ==========================================
 
-    $roles = $this->request->getPost('roles');
+    public function index()
+    {
+        $personas = $this->personaModel
+            ->select('
+                persona.*,
+                GROUP_CONCAT(DISTINCT rol.nombre_rol SEPARATOR ", ") AS roles,
+                MAX(curso.nombre_curso) AS nombre_curso,
+                MAX(inscripcion.estado) AS estado_inscripcion
+            ')
+            ->join(
+                'persona_rol',
+                'persona_rol.id_persona = persona.id_persona',
+                'left'
+            )
+            ->join(
+                'rol',
+                'rol.id_rol = persona_rol.id_rol',
+                'left'
+            )
+            ->join(
+                'inscripcion',
+                'inscripcion.id_persona = persona.id_persona',
+                'left'
+            )
+            ->join(
+                'curso',
+                'curso.id_curso = inscripcion.id_curso',
+                'left'
+            )
+            ->groupBy('persona.id_persona')
+            ->findAll();
 
+        return view('personas/index', [
+            'personas' => $personas
+        ]);
+    }
 
     // ==========================================
-    // 3. GUARDAR LOS ROLES EN PERSONA_ROL
+    // FORMULARIO NUEVA PERSONA
     // ==========================================
 
-    if (!empty($roles)) {
+    public function nueva()
+    {
+        return view('personas/nueva', [
+            'roles' => $this->rolModel->findAll(),
+            'cursos' => $this->cursoModel->findAll()
+        ]);
+    }
+
+    // ==========================================
+    // GUARDAR PERSONA
+    // ==========================================
+
+    public function guardar()
+    {
+        $tipoPersona = $this->request->getPost('tipo_persona');
+
+        if (!in_array($tipoPersona, ['Fisica', 'Juridica'], true)) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Seleccione un tipo de persona válido.');
+        }
+
+        // Datos comunes y específicos
+        $datos = [
+            'tipo_persona' => $tipoPersona,
+            'cedula'       => null,
+            'nombre'       => null,
+            'apellido'     => null,
+            'razon_social' => null,
+            'ruc'          => null,
+            'telefono'     => trim($this->request->getPost('telefono') ?? '') ?: null,
+            'direccion'    => trim($this->request->getPost('direccion') ?? '') ?: null
+        ];
+
+        if ($tipoPersona === 'Fisica') {
+
+            $datos['cedula'] = trim($this->request->getPost('cedula') ?? '');
+            $datos['nombre'] = trim($this->request->getPost('nombre') ?? '');
+            $datos['apellido'] = trim($this->request->getPost('apellido') ?? '');
+
+            if (
+                $datos['cedula'] === '' ||
+                $datos['nombre'] === '' ||
+                $datos['apellido'] === ''
+            ) {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Complete la cédula, el nombre y el apellido.');
+            }
+
+        } else {
+
+            $datos['razon_social'] = trim($this->request->getPost('razon_social') ?? '');
+            $datos['ruc'] = trim($this->request->getPost('ruc') ?? '') ?: null;
+
+            if ($datos['razon_social'] === '') {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Ingrese la razón social de la empresa.');
+            }
+        }
+
+        $this->personaModel->insert($datos);
+
+        $idPersona = $this->personaModel->getInsertID();
+
+        if (!$idPersona) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'No se pudo registrar la persona.');
+        }
+
+        // Guardar roles
+        $roles = $this->request->getPost('roles') ?? [];
 
         foreach ($roles as $idRol) {
 
-            $this->personaRolModel->insert([
-                'id_persona' => $idPersona,
-                'id_rol'     => $idRol
-            ]);
-
-
-            // ==========================================
-            // 4. COMPROBAR SI EL ROL ES ALUMNA
-            // ==========================================
-
             $rol = $this->rolModel->find($idRol);
 
+            if (!$rol) {
+                continue;
+            }
+
+            // Las personas jurídicas no pueden ser alumnas
             if (
-                $rol &&
-                isset($rol['nombre_rol']) &&
+                $tipoPersona === 'Juridica' &&
                 strtolower($rol['nombre_rol']) === 'alumna'
             ) {
+                continue;
+            }
 
-                // ==========================================
-                // 5. GUARDAR INSCRIPCIÓN
-                // ==========================================
+            $this->personaRolModel->insert([
+                'id_persona' => $idPersona,
+                'id_rol' => $idRol
+            ]);
 
+            // Inscripción solamente para alumnas
+            if (
+                $tipoPersona === 'Fisica' &&
+                strtolower($rol['nombre_rol']) === 'alumna'
+            ) {
                 $idCurso = $this->request->getPost('id_curso');
+                $fecha = $this->request->getPost('fecha_inscripcion');
 
-                if (!empty($idCurso)) {
-
-                    $datosInscripcion = [
-                        'id_persona'        => $idPersona,
-                        'id_curso'          => $idCurso,
-                        'fecha_inscripcion' => $this->request->getPost('fecha_inscripcion'),
-                        'estado'            => 'Activa'
-                    ];
-
-                    $this->inscripcionModel->insert($datosInscripcion);
+                if (!empty($idCurso) && !empty($fecha)) {
+                    $this->inscripcionModel->insert([
+                        'id_persona' => $idPersona,
+                        'id_curso' => $idCurso,
+                        'fecha_inscripcion' => $fecha,
+                        'estado' => 'Activa'
+                    ]);
                 }
             }
         }
+
+        return redirect()->to('/personas')
+            ->with('mensaje', 'Persona registrada correctamente.');
     }
-
-
-    // ==========================================
-    // 6. VOLVER AL LISTADO
-    // ==========================================
-
-    return redirect()->to('/personas');
-}
 
     // ==========================================
     // EDITAR PERSONA
     // ==========================================
 
-public function editar($id)
-{
-    $persona = $this->personaModel->find($id);
+    public function editar($id)
+    {
+        $persona = $this->personaModel->find($id);
 
-    if (!$persona) {
-        return redirect()->to('/personas');
+        if (!$persona) {
+            return redirect()->to('/personas');
+        }
+
+        $rolesPersona = $this->personaRolModel
+            ->where('id_persona', $id)
+            ->findAll();
+
+        $inscripcion = $this->inscripcionModel
+            ->where('id_persona', $id)
+            ->first();
+
+        return view('personas/editar', [
+            'persona' => $persona,
+            'roles' => $this->rolModel->findAll(),
+            'rolesPersona' => $rolesPersona,
+            'cursos' => $this->cursoModel->findAll(),
+            'inscripcion' => $inscripcion
+        ]);
     }
-
-    // Obtener los roles actuales de la persona
-    $rolesPersona = $this->personaRolModel
-        ->where('id_persona', $id)
-        ->findAll();
-
-    // Obtener la inscripción actual, si existe
-    $inscripcion = $this->inscripcionModel
-        ->where('id_persona', $id)
-        ->first();
-
-    $data = [
-        'persona'       => $persona,
-        'roles'         => $this->rolModel->findAll(),
-        'rolesPersona'  => $rolesPersona,
-        'cursos'        => $this->cursoModel->findAll(),
-        'inscripcion'   => $inscripcion
-    ];
-
-    return view('personas/editar', $data);
-}
 
     // ==========================================
     // ACTUALIZAR PERSONA
     // ==========================================
 
-public function actualizar($id)
-{
-    // ==========================================
-    // 1. ACTUALIZAR DATOS DE LA PERSONA
-    // ==========================================
+    public function actualizar($id)
+    {
+        $persona = $this->personaModel->find($id);
 
-    $datos = [
-        'cedula'    => $this->request->getPost('cedula'),
-        'nombre'    => $this->request->getPost('nombre'),
-        'apellido'  => $this->request->getPost('apellido'),
-        'telefono'  => $this->request->getPost('telefono'),
-        'direccion' => $this->request->getPost('direccion')
-    ];
-
-    $this->personaModel->update($id, $datos);
-
-
-    // ==========================================
-    // 2. ELIMINAR ROLES ANTERIORES
-    // ==========================================
-
-    $this->personaRolModel
-        ->where('id_persona', $id)
-        ->delete();
-
-
-    // ==========================================
-    // 3. GUARDAR LOS NUEVOS ROLES
-    // ==========================================
-
-    $roles = $this->request->getPost('roles');
-
-    if (!empty($roles)) {
-
-        foreach ($roles as $idRol) {
-
-            $this->personaRolModel->insert([
-                'id_persona' => $id,
-                'id_rol'     => $idRol
-            ]);
-
+        if (!$persona) {
+            return redirect()->to('/personas');
         }
 
-    }
+        $tipoPersona = $this->request->getPost('tipo_persona');
 
+        if (!in_array($tipoPersona, ['Fisica', 'Juridica'], true)) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Seleccione un tipo de persona válido.');
+        }
 
-    // ==========================================
-    // 4. COMPROBAR SI ES ALUMNA
-    // ==========================================
+        $datos = [
+            'tipo_persona' => $tipoPersona,
+            'cedula'       => null,
+            'nombre'       => null,
+            'apellido'     => null,
+            'razon_social' => null,
+            'ruc'          => null,
+            'telefono'     => trim($this->request->getPost('telefono') ?? '') ?: null,
+            'direccion'    => trim($this->request->getPost('direccion') ?? '') ?: null
+        ];
 
-    $esAlumna = false;
+        if ($tipoPersona === 'Fisica') {
 
-    if (!empty($roles)) {
+            $datos['cedula'] = trim($this->request->getPost('cedula') ?? '');
+            $datos['nombre'] = trim($this->request->getPost('nombre') ?? '');
+            $datos['apellido'] = trim($this->request->getPost('apellido') ?? '');
+
+            if (
+                $datos['cedula'] === '' ||
+                $datos['nombre'] === '' ||
+                $datos['apellido'] === ''
+            ) {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Complete la cédula, el nombre y el apellido.');
+            }
+
+        } else {
+
+            $datos['razon_social'] = trim($this->request->getPost('razon_social') ?? '');
+            $datos['ruc'] = trim($this->request->getPost('ruc') ?? '') ?: null;
+
+            if ($datos['razon_social'] === '') {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Ingrese la razón social de la empresa.');
+            }
+        }
+
+        $this->personaModel->update($id, $datos);
+
+        // Actualizar roles
+        $this->personaRolModel
+            ->where('id_persona', $id)
+            ->delete();
+
+        $roles = $this->request->getPost('roles') ?? [];
+        $esAlumna = false;
 
         foreach ($roles as $idRol) {
 
             $rol = $this->rolModel->find($idRol);
 
-            if (
-                $rol &&
-                strtolower($rol['nombre_rol']) === 'alumna'
-            ) {
-
-                $esAlumna = true;
-                break;
-
+            if (!$rol) {
+                continue;
             }
 
+            if (strtolower($rol['nombre_rol']) === 'alumna') {
+
+                if ($tipoPersona === 'Juridica') {
+                    continue;
+                }
+
+                $esAlumna = true;
+            }
+
+            $this->personaRolModel->insert([
+                'id_persona' => $id,
+                'id_rol' => $idRol
+            ]);
         }
 
-    }
-
-
-    // ==========================================
-    // 5. SI ES ALUMNA, GUARDAR/ACTUALIZAR
-    //    LA INSCRIPCIÓN
-    // ==========================================
-
-    $inscripcion =
-        $this->inscripcionModel
+        // Gestionar inscripción
+        $inscripcion = $this->inscripcionModel
             ->where('id_persona', $id)
             ->first();
 
+        if ($esAlumna) {
 
-    if ($esAlumna) {
+            $datosInscripcion = [
+                'id_persona' => $id,
+                'id_curso' => $this->request->getPost('id_curso'),
+                'fecha_inscripcion' => $this->request->getPost('fecha_inscripcion'),
+                'estado' => $this->request->getPost('estado_inscripcion')
+            ];
 
-        $datosInscripcion = [
+            if (!empty($datosInscripcion['id_curso']) &&
+                !empty($datosInscripcion['fecha_inscripcion'])) {
 
-            'id_persona' =>
-                $id,
-
-            'id_curso' =>
-                $this->request->getPost('id_curso'),
-
-            'fecha_inscripcion' =>
-                $this->request->getPost('fecha_inscripcion'),
-
-            'estado' =>
-                $this->request->getPost('estado_inscripcion')
-
-        ];
-
-
-        if ($inscripcion) {
-
-            // Ya existe → actualizar
-
-            $this->inscripcionModel
-                ->update(
-                    $inscripcion['id_inscripcion'],
-                    $datosInscripcion
-                );
+                if ($inscripcion) {
+                    $this->inscripcionModel->update(
+                        $inscripcion['id_inscripcion'],
+                        $datosInscripcion
+                    );
+                } else {
+                    $this->inscripcionModel->insert($datosInscripcion);
+                }
+            }
 
         } else {
 
-            // No existe → crear
-
-            $this->inscripcionModel
-                ->insert($datosInscripcion);
-
-        }
-
-    } else {
-
-        // ==========================================
-        // 6. SI YA NO ES ALUMNA,
-        //    ELIMINAR SU INSCRIPCIÓN
-        // ==========================================
-
-        if ($inscripcion) {
-
-            $this->inscripcionModel
-                ->delete(
+            if ($inscripcion) {
+                $this->inscripcionModel->delete(
                     $inscripcion['id_inscripcion']
                 );
-
+            }
         }
 
+        return redirect()->to('/personas')
+            ->with('mensaje', 'Persona actualizada correctamente.');
     }
-
-
-    // ==========================================
-    // 7. VOLVER AL LISTADO
-    // ==========================================
-
-    return redirect()->to('/personas');
-}
 
     // ==========================================
     // ELIMINAR PERSONA

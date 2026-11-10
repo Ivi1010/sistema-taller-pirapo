@@ -10,9 +10,12 @@ class PersonaModel extends Model
     protected $primaryKey = 'id_persona';
 
     protected $allowedFields = [
+        'tipo_persona',
         'cedula',
         'nombre',
         'apellido',
+        'razon_social',
+        'ruc',
         'telefono',
         'direccion'
     ];

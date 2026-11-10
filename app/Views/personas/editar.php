@@ -1,14 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
 
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Editar persona</title>
 
@@ -39,71 +36,157 @@
 
                 <div class="card-body">
 
+                    <?php if (session()->getFlashdata('error')): ?>
+                        <div class="alert alert-danger">
+                            <?= esc(session()->getFlashdata('error')) ?>
+                        </div>
+                    <?php endif; ?>
+
                     <form
                         action="<?= base_url('personas/actualizar/' . $persona['id_persona']) ?>"
                         method="post"
                     >
 
+                        <!-- TIPO DE PERSONA -->
+
+                        <h5 class="mb-3">Tipo de persona</h5>
+
+                        <div class="mb-4">
+
+                            <select
+                                name="tipo_persona"
+                                id="tipo_persona"
+                                class="form-select"
+                                required
+                            >
+
+                                <option
+                                    value="Fisica"
+                                    <?= ($persona['tipo_persona'] ?? 'Fisica') === 'Fisica' ? 'selected' : '' ?>
+                                >
+                                    Persona física
+                                </option>
+
+                                <option
+                                    value="Juridica"
+                                    <?= ($persona['tipo_persona'] ?? '') === 'Juridica' ? 'selected' : '' ?>
+                                >
+                                    Persona jurídica (empresa)
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <!-- DATOS PERSONA FÍSICA -->
+
+                        <div id="datosFisica">
+
+                            <h5 class="mb-3">Datos personales</h5>
+
+                            <div class="row">
+
+                                <div class="col-md-6 mb-3">
+
+                                    <label class="form-label">
+                                        Cédula
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="cedula"
+                                        id="cedula"
+                                        class="form-control"
+                                        value="<?= esc($persona['cedula'] ?? '') ?>"
+                                    >
+
+                                </div>
+
+                                <div class="col-md-6 mb-3">
+
+                                    <label class="form-label">
+                                        Nombre
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="nombre"
+                                        id="nombre"
+                                        class="form-control"
+                                        value="<?= esc($persona['nombre'] ?? '') ?>"
+                                    >
+
+                                </div>
+
+                                <div class="col-md-6 mb-3">
+
+                                    <label class="form-label">
+                                        Apellido
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="apellido"
+                                        id="apellido"
+                                        class="form-control"
+                                        value="<?= esc($persona['apellido'] ?? '') ?>"
+                                    >
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <!-- DATOS PERSONA JURÍDICA -->
+
+                        <div id="datosJuridica" style="display: none;">
+
+                            <h5 class="mb-3">Datos de la empresa</h5>
+
+                            <div class="row">
+
+                                <div class="col-md-8 mb-3">
+
+                                    <label class="form-label">
+                                        Razón social
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="razon_social"
+                                        id="razon_social"
+                                        class="form-control"
+                                        value="<?= esc($persona['razon_social'] ?? '') ?>"
+                                    >
+
+                                </div>
+
+                                <div class="col-md-4 mb-3">
+
+                                    <label class="form-label">
+                                        RUC
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="ruc"
+                                        id="ruc"
+                                        class="form-control"
+                                        value="<?= esc($persona['ruc'] ?? '') ?>"
+                                    >
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <!-- DATOS DE CONTACTO -->
+
+                        <h5 class="mb-3 mt-2">Datos de contacto</h5>
+
                         <div class="row">
-
-                            <!-- CÉDULA -->
-
-                            <div class="col-md-6 mb-3">
-
-                                <label class="form-label">
-                                    Cédula
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="cedula"
-                                    class="form-control"
-                                    value="<?= esc($persona['cedula']) ?>"
-                                    required
-                                >
-
-                            </div>
-
-
-                            <!-- NOMBRE -->
-
-                            <div class="col-md-6 mb-3">
-
-                                <label class="form-label">
-                                    Nombre
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="nombre"
-                                    class="form-control"
-                                    value="<?= esc($persona['nombre']) ?>"
-                                    required
-                                >
-
-                            </div>
-
-
-                            <!-- APELLIDO -->
-
-                            <div class="col-md-6 mb-3">
-
-                                <label class="form-label">
-                                    Apellido
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="apellido"
-                                    class="form-control"
-                                    value="<?= esc($persona['apellido']) ?>"
-                                    required
-                                >
-
-                            </div>
-
-
-                            <!-- TELÉFONO -->
 
                             <div class="col-md-6 mb-3">
 
@@ -115,13 +198,10 @@
                                     type="text"
                                     name="telefono"
                                     class="form-control"
-                                    value="<?= esc($persona['telefono']) ?>"
+                                    value="<?= esc($persona['telefono'] ?? '') ?>"
                                 >
 
                             </div>
-
-
-                            <!-- DIRECCIÓN -->
 
                             <div class="col-12 mb-3">
 
@@ -133,203 +213,174 @@
                                     type="text"
                                     name="direccion"
                                     class="form-control"
-                                    value="<?= esc($persona['direccion']) ?>"
+                                    value="<?= esc($persona['direccion'] ?? '') ?>"
                                 >
 
                             </div>
 
+                        </div>
 
-                            <!-- TIPO DE PERSONA -->
+                        <!-- ROLES -->
 
-                            <div class="col-12 mb-4">
+                        <h5 class="mb-3">Roles</h5>
 
-                                <label class="form-label fw-bold">
-                                    Tipo de persona
-                                </label>
+                        <div class="mb-4">
 
-                                <div class="border rounded p-3">
+                            <div class="border rounded p-3">
 
-                                    <?php foreach ($roles as $rol): ?>
+                                <?php foreach ($roles as $rol): ?>
 
-                                        <?php
+                                    <?php
 
-                                        $rolMarcado = false;
+                                    $rolMarcado = false;
 
-                                        foreach ($rolesPersona as $rolPersona) {
+                                    foreach ($rolesPersona as $rolPersona) {
 
-                                            if (
-                                                $rolPersona['id_rol']
-                                                == $rol['id_rol']
-                                            ) {
-
-                                                $rolMarcado = true;
-                                                break;
-
-                                            }
-
+                                        if (
+                                            $rolPersona['id_rol'] == $rol['id_rol']
+                                        ) {
+                                            $rolMarcado = true;
+                                            break;
                                         }
 
-                                        ?>
+                                    }
 
-                                        <div class="form-check">
+                                    ?>
 
-                                            <input
-                                                class="form-check-input rol-checkbox"
-                                                type="checkbox"
-                                                name="roles[]"
-                                                value="<?= $rol['id_rol'] ?>"
-                                                data-rol="<?= strtolower(esc($rol['nombre_rol'])) ?>"
-                                                id="rol<?= $rol['id_rol'] ?>"
-                                                <?= $rolMarcado ? 'checked' : '' ?>
-                                            >
+                                    <div class="form-check">
 
-                                            <label
-                                                class="form-check-label"
-                                                for="rol<?= $rol['id_rol'] ?>"
-                                            >
+                                        <input
+                                            class="form-check-input rol-checkbox"
+                                            type="checkbox"
+                                            name="roles[]"
+                                            value="<?= $rol['id_rol'] ?>"
+                                            data-rol="<?= strtolower(esc($rol['nombre_rol'])) ?>"
+                                            id="rol<?= $rol['id_rol'] ?>"
+                                            <?= $rolMarcado ? 'checked' : '' ?>
+                                        >
 
-                                                <?= esc($rol['nombre_rol']) ?>
-
-                                            </label>
-
-                                        </div>
-
-                                    <?php endforeach; ?>
-
-                                </div>
-
-                            </div>
-
-
-                            <!-- INSCRIPCIÓN -->
-
-                            <div
-                                class="col-12 mb-4"
-                                id="seccionInscripcion"
-                            >
-
-                                <div class="card border-primary">
-
-                                    <div class="card-header bg-primary text-white">
-
-                                        <strong>
-                                            Datos de inscripción
-                                        </strong>
+                                        <label
+                                            class="form-check-label"
+                                            for="rol<?= $rol['id_rol'] ?>"
+                                        >
+                                            <?= esc($rol['nombre_rol']) ?>
+                                        </label>
 
                                     </div>
 
-                                    <div class="card-body">
+                                <?php endforeach; ?>
 
-                                        <div class="row">
+                            </div>
 
+                        </div>
 
-                                            <!-- CURSO -->
+                        <!-- INSCRIPCIÓN -->
 
-                                            <div class="col-md-6 mb-3">
+                        <div
+                            class="col-12 mb-4"
+                            id="seccionInscripcion"
+                            style="display: none;"
+                        >
 
-                                                <label class="form-label">
-                                                    Curso
-                                                </label>
+                            <div class="card border-primary">
 
-                                                <select
-                                                    name="id_curso"
-                                                    class="form-select"
-                                                >
+                                <div class="card-header bg-primary text-white">
 
-                                                    <option value="">
-                                                        Seleccionar curso
-                                                    </option>
+                                    <strong>
+                                        Datos de inscripción
+                                    </strong>
 
-                                                    <?php foreach ($cursos as $curso): ?>
+                                </div>
 
-                                                        <option
-                                                            value="<?= $curso['id_curso'] ?>"
-                                                            <?= (
-                                                                !empty($inscripcion)
-                                                                &&
-                                                                $inscripcion['id_curso']
-                                                                == $curso['id_curso']
-                                                            )
-                                                                ? 'selected'
-                                                                : ''
-                                                            ?>
-                                                        >
+                                <div class="card-body">
 
-                                                            <?= esc($curso['nombre_curso']) ?>
+                                    <div class="row">
 
-                                                        </option>
+                                        <div class="col-md-6 mb-3">
 
-                                                    <?php endforeach; ?>
+                                            <label class="form-label">
+                                                Curso
+                                            </label>
 
-                                                </select>
+                                            <select
+                                                name="id_curso"
+                                                id="id_curso"
+                                                class="form-select"
+                                            >
 
-                                            </div>
+                                                <option value="">
+                                                    Seleccionar curso
+                                                </option>
 
-
-                                            <!-- FECHA -->
-
-                                            <div class="col-md-6 mb-3">
-
-                                                <label class="form-label">
-                                                    Fecha de inscripción
-                                                </label>
-
-                                                <input
-                                                    type="date"
-                                                    name="fecha_inscripcion"
-                                                    class="form-control"
-                                                    value="<?= !empty($inscripcion)
-                                                        ? esc($inscripcion['fecha_inscripcion'])
-                                                        : date('Y-m-d') ?>"
-                                                >
-
-                                            </div>
-
-
-                                            <!-- ESTADO -->
-
-                                            <div class="col-md-6 mb-3">
-
-                                                <label class="form-label">
-                                                    Estado
-                                                </label>
-
-                                                <select
-                                                    name="estado_inscripcion"
-                                                    class="form-select"
-                                                >
+                                                <?php foreach ($cursos as $curso): ?>
 
                                                     <option
-                                                        value="Activa"
+                                                        value="<?= $curso['id_curso'] ?>"
                                                         <?= (
-                                                            !empty($inscripcion)
-                                                            &&
-                                                            $inscripcion['estado'] == 'Activa'
-                                                        )
-                                                            ? 'selected'
-                                                            : ''
-                                                        ?>
+                                                            !empty($inscripcion) &&
+                                                            $inscripcion['id_curso'] == $curso['id_curso']
+                                                        ) ? 'selected' : '' ?>
                                                     >
-                                                        Activa
+                                                        <?= esc($curso['nombre_curso']) ?>
                                                     </option>
 
-                                                    <option
-                                                        value="Inactiva"
-                                                        <?= (
-                                                            !empty($inscripcion)
-                                                            &&
-                                                            $inscripcion['estado'] == 'Inactiva'
-                                                        )
-                                                            ? 'selected'
-                                                            : ''
-                                                        ?>
-                                                    >
-                                                        Inactiva
-                                                    </option>
+                                                <?php endforeach; ?>
 
-                                                </select>
+                                            </select>
 
-                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6 mb-3">
+
+                                            <label class="form-label">
+                                                Fecha de inscripción
+                                            </label>
+
+                                            <input
+                                                type="date"
+                                                name="fecha_inscripcion"
+                                                id="fecha_inscripcion"
+                                                class="form-control"
+                                                value="<?= !empty($inscripcion)
+                                                    ? esc($inscripcion['fecha_inscripcion'])
+                                                    : date('Y-m-d') ?>"
+                                            >
+
+                                        </div>
+
+                                        <div class="col-md-6 mb-3">
+
+                                            <label class="form-label">
+                                                Estado
+                                            </label>
+
+                                            <select
+                                                name="estado_inscripcion"
+                                                id="estado_inscripcion"
+                                                class="form-select"
+                                            >
+
+                                                <option
+                                                    value="Activa"
+                                                    <?= (
+                                                        !empty($inscripcion) &&
+                                                        $inscripcion['estado'] === 'Activa'
+                                                    ) ? 'selected' : '' ?>
+                                                >
+                                                    Activa
+                                                </option>
+
+                                                <option
+                                                    value="Inactiva"
+                                                    <?= (
+                                                        !empty($inscripcion) &&
+                                                        $inscripcion['estado'] === 'Inactiva'
+                                                    ) ? 'selected' : '' ?>
+                                                >
+                                                    Inactiva
+                                                </option>
+
+                                            </select>
 
                                         </div>
 
@@ -340,7 +391,6 @@
                             </div>
 
                         </div>
-
 
                         <!-- BOTONES -->
 
@@ -374,83 +424,117 @@
 
 </div>
 
+<!-- JAVASCRIPT -->
 
 <script>
 
-/*
-|--------------------------------------------------------------------------
-| CONTROL DE INSCRIPCIÓN
-|--------------------------------------------------------------------------
-*/
+document.addEventListener('DOMContentLoaded', function () {
 
-const checkboxesRol =
-    document.querySelectorAll('.rol-checkbox');
+    const tipoPersona = document.getElementById('tipo_persona');
 
-const seccionInscripcion =
-    document.getElementById('seccionInscripcion');
+    const datosFisica = document.getElementById('datosFisica');
+    const datosJuridica = document.getElementById('datosJuridica');
 
+    const cedula = document.getElementById('cedula');
+    const nombre = document.getElementById('nombre');
+    const apellido = document.getElementById('apellido');
 
-function actualizarInscripcion() {
+    const razonSocial = document.getElementById('razon_social');
+    const ruc = document.getElementById('ruc');
 
-    let esAlumna = false;
+    const roles = document.querySelectorAll('.rol-checkbox');
 
-    checkboxesRol.forEach(function (checkbox) {
+    const seccionInscripcion =
+        document.getElementById('seccionInscripcion');
 
-        const rol =
-            checkbox.dataset.rol;
+    const curso = document.getElementById('id_curso');
+    const fecha = document.getElementById('fecha_inscripcion');
 
-        if (
-            rol === 'alumna'
-            &&
-            checkbox.checked
-        ) {
+    function verificarTipoPersona() {
 
-            esAlumna = true;
+        const esFisica = tipoPersona.value === 'Fisica';
 
+        datosFisica.style.display = esFisica ? 'block' : 'none';
+        datosJuridica.style.display = esFisica ? 'none' : 'block';
+
+        // Campos de persona física
+
+        [cedula, nombre, apellido].forEach(function (campo) {
+            campo.disabled = !esFisica;
+            campo.required = esFisica;
+        });
+
+        // Campos de persona jurídica
+
+        razonSocial.disabled = esFisica;
+        razonSocial.required = !esFisica;
+
+        ruc.disabled = esFisica;
+        ruc.required = false;
+
+        // Control del rol Alumna
+
+        roles.forEach(function (rol) {
+
+            if (rol.dataset.rol === 'alumna') {
+
+                rol.disabled = !esFisica;
+
+                if (!esFisica) {
+                    rol.checked = false;
+                }
+
+            }
+
+        });
+
+        actualizarInscripcion();
+    }
+
+    function actualizarInscripcion() {
+
+        let esAlumna = false;
+
+        roles.forEach(function (rol) {
+
+            if (
+                rol.dataset.rol === 'alumna' &&
+                rol.checked
+            ) {
+                esAlumna = true;
+            }
+
+        });
+
+        const mostrarInscripcion =
+            tipoPersona.value === 'Fisica' && esAlumna;
+
+        seccionInscripcion.style.display =
+            mostrarInscripcion ? 'block' : 'none';
+
+        curso.required = mostrarInscripcion;
+        fecha.required = mostrarInscripcion;
+
+        if (!mostrarInscripcion) {
+            curso.value = '';
+            fecha.value = '';
         }
-
-    });
-
-
-    if (esAlumna) {
-
-        seccionInscripcion.style.display = 'block';
-
-    } else {
-
-        seccionInscripcion.style.display = 'none';
 
     }
 
-}
+    tipoPersona.addEventListener('change', verificarTipoPersona);
 
+    roles.forEach(function (rol) {
 
-/*
-|--------------------------------------------------------------------------
-| Detectar cambios
-|--------------------------------------------------------------------------
-*/
+        rol.addEventListener('change', actualizarInscripcion);
 
-checkboxesRol.forEach(function (checkbox) {
+    });
 
-    checkbox.addEventListener(
-        'change',
-        actualizarInscripcion
-    );
+    verificarTipoPersona();
 
 });
-
-
-/*
-|--------------------------------------------------------------------------
-| Ejecutar al cargar la página
-|--------------------------------------------------------------------------
-*/
-
-actualizarInscripcion();
 
 </script>
 
 </body>
-
 </html>
