@@ -34,6 +34,8 @@ class Filters extends BaseFilters
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
+        // Filtro para controlar los roles de acceso
+        'role' => \App\Filters\RoleFilter::class,
     ];
 
     /**

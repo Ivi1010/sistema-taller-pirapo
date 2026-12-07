@@ -14,4 +14,17 @@ class CategoriaProductoModel extends Model
     ];
 
     protected $returnType = 'array';
+
+    protected $useTimestamps = false;
+
+    public function obtenerTodas()
+    {
+        return $this->orderBy('nombre_categoria', 'ASC')
+            ->findAll();
+    }
+
+    public function obtenerPorId(int $idCategoria)
+    {
+        return $this->find($idCategoria);
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\InventarioService;
 use App\Models\CompraModel;
 use App\Models\DetalleCompraModel;
 use App\Models\ProductoModel;
@@ -135,23 +136,13 @@ class CompraController extends BaseController
             ->orderBy('producto.nombre_producto', 'ASC')
             ->findAll();
 
-        // Cargar las presentaciones.
-        $presentaciones = $this->presentacionModel
-            ->orderBy('nombre_presentacion', 'ASC')
-            ->findAll();
+        // Presentaciones con su variante ya resuelta (id_variante y variante).
+        $servicio = new InventarioService();
 
-        // Agrupar presentaciones por producto.
         $presentacionesPorProducto = [];
 
-        foreach ($presentaciones as $presentacion) {
-
-            $idProducto = $presentacion['id_producto'];
-
-            if (!isset($presentacionesPorProducto[$idProducto])) {
-                $presentacionesPorProducto[$idProducto] = [];
-            }
-
-            $presentacionesPorProducto[$idProducto][] = $presentacion;
+        foreach ($servicio->presentaciones() as $presentacion) {
+            $presentacionesPorProducto[$presentacion['id_producto']][] = $presentacion;
         }
 
         return view('inventario/compras/crear', [
@@ -220,11 +211,14 @@ class CompraController extends BaseController
             !is_array($presentaciones) ||
             !is_array($cantidades) ||
             !is_array($precios) ||
-            count($productos) === 0
+            count($productos) === 0 ||
+            count($productos) !== count($presentaciones) ||
+            count($productos) !== count($cantidades) ||
+            count($productos) !== count($precios)
         ) {
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Debe agregar al menos un material a la compra.');
+                ->with('error', 'Debe agregar al menos un material a la compra y completar todos sus datos.');
         }
 
         // Validar monto del pago inicial.
@@ -241,7 +235,7 @@ class CompraController extends BaseController
 
         $montoPagado = (float) $montoPagado;
 
-        $movimientoModel = new \App\Models\MovimientoInventarioModel();
+        $servicio = new InventarioService();
 
         $db->transBegin();
 
@@ -323,17 +317,26 @@ class CompraController extends BaseController
                     );
                 }
 
-                $subtotal = $cantidad * $precio;
-                $cantidadInventario = $cantidad * $factor;
+                // La variante se toma de la presentación (no del formulario).
+                $idVariante = $servicio->resolverVariante($presentacion);
 
-                $totalCompra += $subtotal;
+                if ($idVariante === null) {
+                    throw new \Exception(
+                        'La presentación "' . $presentacion['nombre_presentacion'] .
+                        '" de ' . $producto['nombre_producto'] .
+                        ' no tiene una variante activa asignada. Editá el producto para asignarla.'
+                    );
+                }
+
+                $totalCompra += $cantidad * $precio;
 
                 $detalles[] = [
                     'id_producto' => $idProducto,
+                    'id_variante' => $idVariante,
                     'id_presentacion' => $idPresentacion,
                     'cantidad' => $cantidad,
                     'precio' => $precio,
-                    'cantidad_inventario' => $cantidadInventario
+                    'cantidad_base' => $cantidad * $factor
                 ];
             }
 
@@ -369,36 +372,37 @@ class CompraController extends BaseController
 
             /*
             |--------------------------------------------------------------------------
-            | 4. REGISTRAR DETALLES Y ENTRADAS AL INVENTARIO
+            | 4. REGISTRAR DETALLES Y ENTRADAS AL INVENTARIO (POR VARIANTE)
             |--------------------------------------------------------------------------
             */
 
             foreach ($detalles as $detalle) {
 
-                $idDetalle = $this->detalleModel->insert([
+                if (!$db->table('detalle_compra')->insert([
                     'id_compra' => $idCompra,
                     'id_producto' => $detalle['id_producto'],
+                    'id_variante' => $detalle['id_variante'],
                     'id_presentacion' => $detalle['id_presentacion'],
                     'cantidad' => $detalle['cantidad'],
-                    'precio' => $detalle['precio']
-                ], true);
-
-                if (!$idDetalle) {
+                    'precio' => $detalle['precio'],
+                    'cantidad_base' => $detalle['cantidad_base']
+                ])) {
                     throw new \Exception(
                         'No se pudo registrar uno de los materiales comprados.'
                     );
                 }
 
-                $resultadoMovimiento = $movimientoModel->insert([
+                $idDetalle = $db->insertID();
+
+                if (!$db->table('movimiento_inventario')->insert([
                     'id_producto' => $detalle['id_producto'],
+                    'id_variante' => $detalle['id_variante'],
                     'id_detalle_compra' => $idDetalle,
                     'id_detalle_venta' => null,
                     'tipo_movimiento' => 'Entrada',
-                    'cantidad' => $detalle['cantidad_inventario'],
+                    'cantidad' => $detalle['cantidad_base'],
                     'fecha' => $fechaCompra
-                ]);
-
-                if (!$resultadoMovimiento) {
+                ])) {
                     throw new \Exception(
                         'No se pudo registrar la entrada al inventario.'
                     );
@@ -449,7 +453,7 @@ class CompraController extends BaseController
                 ->with('error', $e->getMessage());
         }
 
-        return redirect()->to('/inventario/compras')
+        return redirect()->to('/compras')
             ->with(
                 'success',
                 'Compra registrada correctamente. Los materiales fueron agregados al inventario y el pago inicial fue registrado.'
@@ -490,7 +494,7 @@ class CompraController extends BaseController
             ->getRowArray();
 
         if (!$compra) {
-            return redirect()->to('/inventario/compras')
+            return redirect()->to('/compras')
                 ->with('error', 'La compra no existe.');
         }
 
@@ -501,7 +505,10 @@ class CompraController extends BaseController
                 unidad_medida.nombre_unidad,
                 unidad_medida.abreviatura,
                 presentacion_producto.nombre_presentacion,
-                presentacion_producto.factor_conversion
+                presentacion_producto.factor_conversion,
+                producto_variante.codigo_variante,
+                marca.nombre_marca,
+                color.nombre_color
             ')
             ->join(
                 'producto',
@@ -514,6 +521,21 @@ class CompraController extends BaseController
             ->join(
                 'presentacion_producto',
                 'presentacion_producto.id_presentacion = detalle_compra.id_presentacion',
+                'left'
+            )
+            ->join(
+                'producto_variante',
+                'producto_variante.id_variante = detalle_compra.id_variante',
+                'left'
+            )
+            ->join(
+                'marca',
+                'marca.id_marca = producto_variante.id_marca',
+                'left'
+            )
+            ->join(
+                'color',
+                'color.id_color = producto_variante.id_color',
                 'left'
             )
             ->where('detalle_compra.id_compra', $id)
@@ -557,7 +579,7 @@ class CompraController extends BaseController
         $compra = $this->compraModel->find($id);
 
         if (!$compra) {
-            return redirect()->to('/inventario/compras')
+            return redirect()->to('/compras')
                 ->with('error', 'La compra no existe.');
         }
 
@@ -569,7 +591,7 @@ class CompraController extends BaseController
         );
 
         if ($saldoPendiente <= 0) {
-            return redirect()->to('/inventario/compras/ver/' . $id)
+            return redirect()->to('/compras/ver/' . $id)
                 ->with('error', 'Esta compra ya está completamente pagada.');
         }
 
@@ -594,14 +616,14 @@ class CompraController extends BaseController
         $montoPagado = $this->request->getPost('monto_pagado');
 
         if (empty($idCompra)) {
-            return redirect()->to('/inventario/compras')
+            return redirect()->to('/compras')
                 ->with('error', 'No se identificó la compra.');
         }
 
         $compra = $this->compraModel->find($idCompra);
 
         if (!$compra) {
-            return redirect()->to('/inventario/compras')
+            return redirect()->to('/compras')
                 ->with('error', 'La compra no existe.');
         }
 
@@ -676,7 +698,7 @@ class CompraController extends BaseController
                 ->with('error', $e->getMessage());
         }
 
-        return redirect()->to('/inventario/compras/ver/' . $idCompra)
+        return redirect()->to('/compras/ver/' . $idCompra)
             ->with('success', 'Pago registrado correctamente.');
     }
 

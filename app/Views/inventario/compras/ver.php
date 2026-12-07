@@ -1,476 +1,258 @@
+<?php
+$compra = $compra ?? [];
+$detalles = $detalles ?? [];
+$pagos = $pagos ?? [];
+
+$totalCompra = (float) ($compra['total'] ?? 0);
+$pagado = (float) ($totalPagado ?? 0);
+$saldo = (float) ($saldoPendiente ?? max(0, $totalCompra - $pagado));
+
+if ($saldo <= 0) {
+    $estado = 'Pagada';
+    $claseEstado = 'inv-estado-disponible';
+    $iconoEstado = 'bi-check-circle-fill';
+} elseif ($pagado > 0) {
+    $estado = 'Parcial';
+    $claseEstado = 'inv-estado-bajo';
+    $iconoEstado = 'bi-clock-history';
+} else {
+    $estado = 'Pendiente';
+    $claseEstado = 'inv-estado-agotado';
+    $iconoEstado = 'bi-exclamation-circle';
+}
+
+$nombreProveedor = trim((string) ($compra['proveedor'] ?? ''));
+
+if ($nombreProveedor === '') {
+    $nombreProveedor = 'Sin proveedor asignado';
+}
+
+$esJuridica = ($compra['tipo_persona'] ?? '') === 'Juridica';
+
+// Variante de una línea (si el controlador la envía).
+$etiquetaVariante = function (array $detalle) {
+    return trim(implode(' · ', array_filter([
+        $detalle['nombre_marca'] ?? '',
+        $detalle['nombre_color'] ?? '',
+        $detalle['codigo_variante'] ?? '',
+    ])));
+};
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($titulo) ?></title>
+    <title><?= esc($titulo ?? 'Detalle de compra') ?></title>
 
-    <style>
-        * { box-sizing: border-box; }
-
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f5f7fa;
-            color: #1f2937;
-        }
-
-        .contenedor {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 30px 20px;
-        }
-
-        .encabezado {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 20px;
-            margin-bottom: 25px;
-        }
-
-        h1 { margin: 0 0 8px; font-size: 28px; }
-
-        .descripcion {
-            margin: 0;
-            color: #6b7280;
-            font-size: 15px;
-        }
-
-        .boton {
-            display: inline-block;
-            padding: 10px 16px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-weight: bold;
-            font-size: 14px;
-            border: none;
-        }
-
-        .boton-volver {
-            background: #e5e7eb;
-            color: #374151;
-        }
-
-        .boton-pagar {
-            background: #2563eb;
-            color: white;
-        }
-
-        .tarjeta {
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,.06);
-            overflow: hidden;
-            margin-bottom: 20px;
-        }
-
-        .seccion-titulo {
-            padding: 17px 22px;
-            margin: 0;
-            font-size: 17px;
-            border-bottom: 1px solid #e5e7eb;
-            background: #f8fafc;
-        }
-
-        .informacion {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 15px;
-            padding: 22px;
-        }
-
-        .dato {
-            background: #f8fafc;
-            padding: 15px;
-            border-radius: 8px;
-        }
-
-        .dato-label {
-            display: block;
-            color: #6b7280;
-            font-size: 13px;
-            margin-bottom: 6px;
-        }
-
-        .dato-valor {
-            font-size: 16px;
-            font-weight: bold;
-            overflow-wrap: anywhere;
-        }
-
-        .resumen-pagos {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 15px;
-            padding: 22px;
-        }
-
-        .monto {
-            background: #f8fafc;
-            padding: 18px;
-            border-radius: 8px;
-        }
-
-        .monto span {
-            display: block;
-            color: #6b7280;
-            font-size: 13px;
-            margin-bottom: 8px;
-        }
-
-        .monto strong {
-            font-size: 20px;
-        }
-
-        .monto-total strong { color: #166534; }
-        .monto-pagado strong { color: #166534; }
-        .monto-saldo strong { color: #b91c1c; }
-
-        .estado {
-            display: inline-block;
-            padding: 6px 10px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: bold;
-        }
-
-        .estado-pagada {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .estado-parcial {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .estado-pendiente {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .tabla-contenedor { overflow-x: auto; }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        thead { background: #f8fafc; }
-
-        th {
-            padding: 14px 15px;
-            text-align: left;
-            font-size: 13px;
-            color: #475569;
-            border-bottom: 1px solid #e5e7eb;
-        }
-
-        td {
-            padding: 14px 15px;
-            border-bottom: 1px solid #eef0f3;
-            font-size: 14px;
-        }
-
-        .cantidad { font-weight: bold; }
-        .precio, .subtotal { text-align: right; }
-
-        .total {
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-            gap: 20px;
-            padding: 20px;
-            background: #f8fafc;
-        }
-
-        .total-label { font-size: 16px; font-weight: bold; }
-        .total-valor { font-size: 22px; font-weight: bold; color: #166534; }
-
-        .mensaje-vacio {
-            text-align: center;
-            padding: 30px;
-            color: #6b7280;
-        }
-
-        .mensaje {
-            margin-bottom: 20px;
-            padding: 13px 16px;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-
-        .mensaje-exito {
-            background: #dcfce7;
-            color: #166534;
-            border: 1px solid #bbf7d0;
-        }
-
-        .mensaje-error {
-            background: #fee2e2;
-            color: #991b1b;
-            border: 1px solid #fecaca;
-        }
-
-        .acciones {
-            display: flex;
-            justify-content: flex-end;
-            padding: 0 22px 22px;
-        }
-
-        @media (max-width: 700px) {
-            .encabezado {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .informacion,
-            .resumen-pagos {
-                grid-template-columns: 1fr;
-            }
-
-            th, td { white-space: nowrap; }
-        }
-    </style>
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/transacciones.css') ?>">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
 <body>
-<div class="contenedor">
 
-    <div class="encabezado">
+<?= view('layouts/_barra_superior') ?>
+<?= view('layouts/_menu') ?>
+
+<div class="contenedor inv-pagina">
+
+    <div class="inv-encabezado">
         <div>
-            <h1>🧾 Detalle de compra #<?= esc($compra['id_compra']) ?></h1>
-            <p class="descripcion">Información de la compra, proveedor y pagos realizados.</p>
+            <span class="inv-etiqueta">INVENTARIO</span>
+            <h1>Compra #<?= esc($compra['id_compra']) ?></h1>
+            <p class="inv-subtitulo-pagina">Materiales, pagos y saldo de la compra.</p>
         </div>
 
-        <a href="<?= base_url('inventario/compras') ?>"
-           class="boton boton-volver">
-            ← Volver a compras
-        </a>
+        <div class="inv-acciones-cab">
+            <?php if ($saldo > 0): ?>
+                <a href="<?= base_url('compras/pagar/' . $compra['id_compra']) ?>" class="inv-btn inv-btn-primario">
+                    <i class="bi bi-cash-coin"></i> Registrar pago
+                </a>
+            <?php endif; ?>
+            <a href="<?= base_url('compras') ?>" class="inv-btn">
+                <i class="bi bi-arrow-left"></i> Volver al listado
+            </a>
+        </div>
     </div>
 
     <?php if (session()->getFlashdata('success')): ?>
-        <div class="mensaje mensaje-exito">
-            <?= esc(session()->getFlashdata('success')) ?>
-        </div>
+        <div class="inv-mensaje inv-mensaje-ok"><?= esc(session()->getFlashdata('success')) ?></div>
     <?php endif; ?>
 
     <?php if (session()->getFlashdata('error')): ?>
-        <div class="mensaje mensaje-error">
-            <?= esc(session()->getFlashdata('error')) ?>
-        </div>
+        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
     <?php endif; ?>
 
-    <?php
-        $totalCompra = (float) $compra['total'];
-        $pagado = (float) ($totalPagado ?? 0);
-        $saldo = (float) ($saldoPendiente ?? max(0, $totalCompra - $pagado));
-
-        if ($saldo <= 0) {
-            $estado = 'Pagada';
-            $claseEstado = 'estado-pagada';
-        } elseif ($pagado > 0) {
-            $estado = 'Parcial';
-            $claseEstado = 'estado-parcial';
-        } else {
-            $estado = 'Pendiente';
-            $claseEstado = 'estado-pendiente';
-        }
-
-        $nombreProveedor = trim($compra['proveedor'] ?? '');
-        if ($nombreProveedor === '') {
-            $nombreProveedor = 'Sin proveedor asignado';
-        }
-    ?>
-
-    <!-- DATOS DEL PROVEEDOR Y COMPRA -->
-    <div class="tarjeta">
-        <h2 class="seccion-titulo">Información de la compra y del proveedor</h2>
-
-        <div class="informacion">
-            <div class="dato">
-                <span class="dato-label">Número de compra</span>
-                <span class="dato-valor">#<?= esc($compra['id_compra']) ?></span>
-            </div>
-
-            <div class="dato">
-                <span class="dato-label">Fecha de compra</span>
-                <span class="dato-valor">
-                    <?= !empty($compra['fecha_compra'])
-                        ? date('d/m/Y', strtotime($compra['fecha_compra']))
-                        : '-' ?>
+    <!-- RESUMEN DE IMPORTES -->
+    <section class="inv-resumen">
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Total</span>
+            <span class="inv-kpi-valor" style="font-size:20px;">Gs. <?= number_format($totalCompra, 0, ',', '.') ?></span>
+        </div>
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Pagado</span>
+            <span class="inv-kpi-valor" style="font-size:20px;color:#287344;">Gs. <?= number_format($pagado, 0, ',', '.') ?></span>
+        </div>
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Saldo pendiente</span>
+            <span class="inv-kpi-valor" style="font-size:20px;color:<?= $saldo > 0 ? '#a52d3c' : '#287344' ?>;">
+                Gs. <?= number_format($saldo, 0, ',', '.') ?>
+            </span>
+        </div>
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Estado</span>
+            <span class="inv-kpi-valor" style="font-size:16px;">
+                <span class="inv-estado <?= $claseEstado ?>">
+                    <i class="bi <?= $iconoEstado ?>"></i> <?= esc($estado) ?>
                 </span>
-            </div>
+            </span>
+        </div>
+    </section>
 
-            <div class="dato">
-                <span class="dato-label">Proveedor</span>
-                <span class="dato-valor"><?= esc($nombreProveedor) ?></span>
-            </div>
-
-            <div class="dato">
-                <span class="dato-label">
-                    <?= ($compra['tipo_persona'] ?? '') === 'Juridica' ? 'RUC' : 'Cédula' ?>
-                </span>
-                <span class="dato-valor">
-                    <?= esc(
-                        ($compra['tipo_persona'] ?? '') === 'Juridica'
-                            ? ($compra['ruc'] ?? '-')
-                            : ($compra['cedula'] ?? '-')
-                    ) ?>
-                </span>
-            </div>
-
-            <div class="dato">
-                <span class="dato-label">Teléfono</span>
-                <span class="dato-valor"><?= esc($compra['telefono'] ?? '-') ?></span>
-            </div>
-
-            <div class="dato">
-                <span class="dato-label">Dirección</span>
-                <span class="dato-valor"><?= esc($compra['direccion'] ?? '-') ?></span>
+    <!-- DATOS DE LA COMPRA -->
+    <section class="inv-card">
+        <div class="inv-card-cab">
+            <div>
+                <h2>Datos de la compra</h2>
+                <p>Proveedor y fecha.</p>
             </div>
         </div>
-    </div>
 
-    <!-- ESTADO DE LA CUENTA -->
-    <div class="tarjeta">
-        <h2 class="seccion-titulo">Estado de pago de la compra</h2>
+        <div class="tx-datos">
+            <div class="tx-dato">
+                <span>Proveedor</span>
+                <strong><?= esc($nombreProveedor) ?></strong>
+            </div>
+            <div class="tx-dato">
+                <span><?= $esJuridica ? 'RUC' : 'Cédula' ?></span>
+                <strong><?= esc($esJuridica ? ($compra['ruc'] ?? '—') : ($compra['cedula'] ?? '—')) ?></strong>
+            </div>
+            <div class="tx-dato">
+                <span>Fecha de compra</span>
+                <strong>
+                    <?= !empty($compra['fecha_compra'])
+                        ? esc(date('d/m/Y', strtotime($compra['fecha_compra'])))
+                        : '—' ?>
+                </strong>
+            </div>
+            <div class="tx-dato">
+                <span>Teléfono</span>
+                <strong><?= esc($compra['telefono'] ?? '—') ?></strong>
+            </div>
+            <div class="tx-dato">
+                <span>Dirección</span>
+                <strong><?= esc($compra['direccion'] ?? '—') ?></strong>
+            </div>
+        </div>
+    </section>
 
-        <div class="resumen-pagos">
-            <div class="monto monto-total">
+    <!-- MATERIALES -->
+    <section class="inv-card">
+        <div class="inv-card-cab">
+            <div>
+                <h2>Materiales comprados</h2>
+                <p><?= count($detalles) ?> <?= count($detalles) === 1 ? 'material' : 'materiales' ?></p>
+            </div>
+        </div>
+
+        <?php if (!empty($detalles)): ?>
+            <div class="inv-tabla-wrap">
+                <table class="inv-tabla" style="min-width:640px;">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Presentación</th>
+                            <th class="num">Cantidad</th>
+                            <th class="num">Precio</th>
+                            <th class="num">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($detalles as $detalle): ?>
+                            <?php $variante = $etiquetaVariante($detalle); ?>
+                            <tr>
+                                <td>
+                                    <strong><?= esc($detalle['nombre_producto']) ?></strong>
+                                    <?php if ($variante !== ''): ?>
+                                        <span class="inv-prod-sub"><?= esc($variante) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?= esc($detalle['nombre_presentacion']
+                                        ?? $detalle['abreviatura']
+                                        ?? $detalle['nombre_unidad']
+                                        ?? '—') ?>
+                                </td>
+                                <td class="num"><?= esc($detalle['cantidad']) ?></td>
+                                <td class="num tx-monto">Gs. <?= number_format((float) $detalle['precio'], 0, ',', '.') ?></td>
+                                <td class="num tx-monto tx-monto-fuerte">
+                                    Gs. <?= number_format((float) $detalle['cantidad'] * (float) $detalle['precio'], 0, ',', '.') ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="tx-total" style="margin:16px 0 0;">
                 <span>Total de la compra</span>
                 <strong>Gs. <?= number_format($totalCompra, 0, ',', '.') ?></strong>
             </div>
-
-            <div class="monto monto-pagado">
-                <span>Total pagado</span>
-                <strong>Gs. <?= number_format($pagado, 0, ',', '.') ?></strong>
-            </div>
-
-            <div class="monto monto-saldo">
-                <span>Saldo pendiente</span>
-                <strong>Gs. <?= number_format($saldo, 0, ',', '.') ?></strong>
-            </div>
-        </div>
-
-        <div style="padding: 0 22px 20px;">
-            <strong>Estado: </strong>
-            <span class="estado <?= $claseEstado ?>">
-                <?= esc($estado) ?>
-            </span>
-        </div>
-
-        <?php if ($saldo > 0): ?>
-            <div class="acciones">
-                <a
-                    href="<?= base_url('inventario/compras/pagar/' . $compra['id_compra']) ?>"
-                    class="boton boton-pagar">
-                    + Registrar pago al proveedor
-                </a>
-            </div>
-        <?php endif; ?>
-    </div>
-
-    <!-- MATERIALES COMPRADOS -->
-    <div class="tarjeta">
-        <h2 class="seccion-titulo">Materiales incluidos en la compra</h2>
-
-        <?php if (!empty($detalles)): ?>
-            <div class="tabla-contenedor">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Material</th>
-                            <th>Cantidad</th>
-                            <th>Unidad</th>
-                            <th class="precio">Precio por unidad</th>
-                            <th class="precio">Subtotal</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                    <?php foreach ($detalles as $detalle): ?>
-                        <tr>
-                            <td><strong><?= esc($detalle['nombre_producto']) ?></strong></td>
-                            <td class="cantidad"><?= esc($detalle['cantidad']) ?></td>
-                            <td>
-                                <?= esc(
-                                    $detalle['nombre_presentacion']
-                                    ?? $detalle['abreviatura']
-                                    ?? $detalle['nombre_unidad']
-                                    ?? ''
-                                ) ?>
-                            </td>
-                            <td class="precio">
-                                Gs. <?= number_format((float) $detalle['precio'], 0, ',', '.') ?>
-                            </td>
-                            <td class="subtotal">
-                                Gs. <?= number_format(
-                                    (float) $detalle['cantidad'] * (float) $detalle['precio'],
-                                    0,
-                                    ',',
-                                    '.'
-                                ) ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="total">
-                <span class="total-label">Total de la compra:</span>
-                <span class="total-valor">
-                    Gs. <?= number_format($totalCompra, 0, ',', '.') ?>
-                </span>
-            </div>
         <?php else: ?>
-            <div class="mensaje-vacio">
-                No hay materiales registrados en esta compra.
-            </div>
+            <div class="inv-vacio">Esta compra no tiene materiales registrados.</div>
         <?php endif; ?>
-    </div>
+    </section>
 
-    <!-- HISTORIAL DE PAGOS -->
-    <div class="tarjeta">
-        <h2 class="seccion-titulo">Historial de pagos al proveedor</h2>
+    <!-- PAGOS -->
+    <section class="inv-card">
+        <div class="inv-card-cab">
+            <div>
+                <h2>Pagos realizados</h2>
+                <p><?= count($pagos) ?> <?= count($pagos) === 1 ? 'pago' : 'pagos' ?></p>
+            </div>
+
+            <?php if ($saldo > 0): ?>
+                <a href="<?= base_url('compras/pagar/' . $compra['id_compra']) ?>" class="inv-btn">
+                    <i class="bi bi-cash-coin"></i> Registrar pago
+                </a>
+            <?php endif; ?>
+        </div>
 
         <?php if (!empty($pagos)): ?>
-            <div class="tabla-contenedor">
-                <table>
+            <div class="inv-tabla-wrap">
+                <table class="inv-tabla" style="min-width:420px;">
                     <thead>
                         <tr>
                             <th>N.º de pago</th>
-                            <th>Fecha de pago</th>
-                            <th class="precio">Monto abonado</th>
+                            <th>Fecha</th>
+                            <th class="num">Monto</th>
                         </tr>
                     </thead>
-
                     <tbody>
-                    <?php foreach ($pagos as $pago): ?>
-                        <tr>
-                            <td>#<?= esc($pago['id_pago_compra']) ?></td>
-                            <td>
-                                <?= !empty($pago['fecha_pago'])
-                                    ? date('d/m/Y', strtotime($pago['fecha_pago']))
-                                    : '-' ?>
-                            </td>
-                            <td class="precio" style="font-weight: bold; color: #166534;">
-                                Gs. <?= number_format((float) $pago['monto_pagado'], 0, ',', '.') ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
+                        <?php foreach ($pagos as $pago): ?>
+                            <tr>
+                                <td><span class="tx-numero">#<?= esc($pago['id_pago_compra']) ?></span></td>
+                                <td>
+                                    <?= !empty($pago['fecha_pago'])
+                                        ? esc(date('d/m/Y', strtotime($pago['fecha_pago'])))
+                                        : '—' ?>
+                                </td>
+                                <td class="num tx-monto tx-monto-ok">
+                                    Gs. <?= number_format((float) $pago['monto_pagado'], 0, ',', '.') ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
         <?php else: ?>
-            <div class="mensaje-vacio">
-                Todavía no se registraron pagos para esta compra.
-            </div>
+            <div class="inv-vacio">Todavía no se registraron pagos para esta compra.</div>
         <?php endif; ?>
-    </div>
+    </section>
 
 </div>
+
 </body>
 </html>

@@ -1,119 +1,232 @@
+<?php
+$ventas = $ventas ?? [];
 
+$totalVendido = 0;
+$totalPendiente = 0;
+
+foreach ($ventas as $v) {
+    $totalVendido += (float) ($v['total'] ?? 0);
+    $totalPendiente += (float) ($v['saldo_pendiente'] ?? 0);
+}
+
+// Normaliza el estado (Pagado / Pagada -> pagada).
+$normalizarEstado = function ($estado) {
+    $estado = trim((string) $estado);
+
+    if (in_array($estado, ['Pagado', 'Pagada'], true)) {
+        return 'pagada';
+    }
+
+    return $estado === 'Parcial' ? 'parcial' : 'pendiente';
+};
+
+$clasesEstado = [
+    'pagada'    => 'inv-estado-disponible',
+    'parcial'   => 'inv-estado-bajo',
+    'pendiente' => 'inv-estado-agotado',
+];
+
+$etiquetasEstado = [
+    'pagada'    => 'Pagada',
+    'parcial'   => 'Parcial',
+    'pendiente' => 'Pendiente',
+];
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-<title>Listado de ventas</title>   
- <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f5f6f8;
-            padding: 30px;
-            color: #333;
-        }
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= esc($titulo ?? 'Ventas') ?></title>
 
-        .contenedor {
-            max-width: 1100px;
-            margin: auto;
-            background: white;
-            padding: 28px;
-            border-radius: 12px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-
-        th, td {
-            padding: 12px;
-            border-bottom: 1px solid #ddd;
-            text-align: left;
-        }
-
-        th { background: #f1f3f5; }
-
-        a.boton {
-            display: inline-block;
-            padding: 10px 15px;
-            background: #2563eb;
-            color: white;
-            text-decoration: none;
-            border-radius: 6px;
-        }
-
-        .mensaje {
-            background: #dcfce7;
-            padding: 12px;
-            margin-top: 15px;
-            border-radius: 6px;
-            color: #166534;
-        }
-    </style>
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/transacciones.css') ?>">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
+
 <body>
 
-<div class="contenedor">
+<?= view('layouts/_barra_superior') ?>
+<?= view('layouts/_menu') ?>
 
-    <h2>Listado de ventas</h2>
+<div class="contenedor inv-pagina">
 
-    <?php if (session()->getFlashdata('mensaje')): ?>
-        <div class="mensaje">
-            <?= esc(session()->getFlashdata('mensaje')) ?>
+    <div class="inv-encabezado">
+        <div>
+            <span class="inv-etiqueta">INVENTARIO</span>
+            <h1>Ventas</h1>
+            <p class="inv-subtitulo-pagina">Ventas realizadas y estado de cobro de cada una.</p>
         </div>
-    <?php endif; ?>
+
+        <div class="inv-acciones-cab">
+            <a href="<?= base_url('ventas/crear') ?>" class="inv-btn inv-btn-primario">
+                <i class="bi bi-plus-circle"></i> Registrar venta
+            </a>
+            <a href="<?= base_url('inventario') ?>" class="inv-btn">
+                <i class="bi bi-arrow-left"></i> Volver
+            </a>
+        </div>
+    </div>
+
+    <?php foreach (['success', 'mensaje'] as $clave): ?>
+        <?php if (session()->getFlashdata($clave)): ?>
+            <div class="inv-mensaje inv-mensaje-ok"><?= esc(session()->getFlashdata($clave)) ?></div>
+        <?php endif; ?>
+    <?php endforeach; ?>
 
     <?php if (session()->getFlashdata('error')): ?>
-        <div class="mensaje">
-            <?= esc(session()->getFlashdata('error')) ?>
-        </div>
+        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
     <?php endif; ?>
 
-    <a href="<?= base_url('inventario/ventas/crear') ?>" class="boton">
-        + Registrar venta
-    </a>
+    <!-- RESUMEN -->
+    <section class="inv-resumen">
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Ventas</span>
+            <span class="inv-kpi-valor"><?= count($ventas) ?></span>
+        </div>
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Total vendido</span>
+            <span class="inv-kpi-valor" style="font-size:20px;">Gs. <?= number_format($totalVendido, 0, ',', '.') ?></span>
+        </div>
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Por cobrar</span>
+            <span class="inv-kpi-valor" style="font-size:20px;color:<?= $totalPendiente > 0 ? '#a52d3c' : '#287344' ?>;">
+                Gs. <?= number_format($totalPendiente, 0, ',', '.') ?>
+            </span>
+        </div>
+    </section>
 
-    <table>
-        <thead>
-            <tr>
-                <th>N.º</th>
-                <th>Fecha</th>
-                <th>Cliente</th>
-                <th>Cédula</th>
-                <th>Total</th>
-                <th>Estado</th>
-                <th>Acción</th>
-            </tr>
-        </thead>
+    <?php if (!empty($ventas)): ?>
 
-        <tbody>
-            <?php if (!empty($ventas)): ?>
-                <?php foreach ($ventas as $venta): ?>
+        <!-- BÚSQUEDA Y FILTROS -->
+        <div class="tx-filtros">
+            <input type="search" class="tx-buscar" data-buscar
+                   placeholder="Buscar por cliente, cédula o número...">
+
+            <div class="inv-pildoras">
+                <button type="button" class="inv-pildora activa" data-filtro="">Todas</button>
+                <button type="button" class="inv-pildora" data-filtro="pendiente">
+                    <span class="inv-punto inv-punto-sin_stock"></span> Pendientes
+                </button>
+                <button type="button" class="inv-pildora" data-filtro="parcial">
+                    <span class="inv-punto inv-punto-bajo"></span> Parciales
+                </button>
+                <button type="button" class="inv-pildora" data-filtro="pagada">
+                    <span class="inv-punto inv-punto-disponible"></span> Pagadas
+                </button>
+            </div>
+        </div>
+
+        <div class="inv-resumen-linea" data-contador><?= count($ventas) ?> registros</div>
+
+        <div class="inv-tabla-wrap" data-lista>
+            <table class="inv-tabla">
+                <thead>
                     <tr>
-                        <td><?= esc($venta['id_venta']) ?></td>
-                        <td><?= esc($venta['fecha_venta']) ?></td>
-                        <td><?= esc($venta['nombre'] . ' ' . $venta['apellido']) ?></td>
-                        <td><?= esc($venta['cedula']) ?></td>
-                        <td>G. <?= number_format($venta['total'], 0, ',', '.') ?></td>
-                        <td><?= esc($venta['estado_pago']) ?></td>
-                        <td>
-                            <a href="<?= base_url('inventario/ventas/ver/' . $venta['id_venta']) ?>"class="boton">Ver detalle</a>                       
-                        </td>
+                        <th>N.º</th>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>Cédula</th>
+                        <th class="num">Total</th>
+                        <th>Estado</th>
+                        <th class="centro">Acciones</th>
                     </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <tr>
-                    <td colspan="7">Todavía no hay ventas registradas.</td>
-                </tr>
-            <?php endif; ?>
-        </tbody>
-    </table>
+                </thead>
 
-    <br>
-    <a href="<?= base_url('inventario') ?>">Volver</a>
+                <tbody>
+                <?php foreach ($ventas as $venta): ?>
+
+                    <?php
+                        $clave = $normalizarEstado($venta['estado_pago'] ?? 'Pendiente');
+                        $estadoVenta = trim((string) ($venta['estado_pago'] ?? 'Pendiente'));
+
+                        $nombreCliente = trim(($venta['nombre'] ?? '') . ' ' . ($venta['apellido'] ?? ''));
+
+                        if ($nombreCliente === '') {
+                            $nombreCliente = 'Sin cliente asignado';
+                        }
+
+                        $puedePagar = $clave !== 'pagada'
+                            && !empty($venta['id_cuenta_cobrar'])
+                            && (float) ($venta['saldo_pendiente'] ?? 0) > 0;
+
+                        $textoFila = mb_strtolower(
+                            $venta['id_venta'] . ' #' . $venta['id_venta'] . ' ' . $nombreCliente . ' ' . ($venta['cedula'] ?? ''),
+                            'UTF-8'
+                        );
+                    ?>
+
+                    <tr data-estado="<?= $clave ?>" data-texto="<?= esc($textoFila) ?>">
+
+                        <td><span class="tx-numero">#<?= esc($venta['id_venta']) ?></span></td>
+
+                        <td>
+                            <?= !empty($venta['fecha_venta'])
+                                ? esc(date('d/m/Y', strtotime($venta['fecha_venta'])))
+                                : '—' ?>
+                        </td>
+
+                        <td><strong><?= esc($nombreCliente) ?></strong></td>
+
+                        <td><?= esc($venta['cedula'] ?? '—') ?></td>
+
+                        <td class="num tx-monto tx-monto-fuerte">
+                            Gs. <?= number_format((float) $venta['total'], 0, ',', '.') ?>
+                        </td>
+
+                        <td>
+                            <span class="inv-estado <?= $clasesEstado[$clave] ?>">
+                                <?= esc($etiquetasEstado[$clave]) ?>
+                            </span>
+                        </td>
+
+                        <td class="centro">
+                            <div class="inv-acciones-fila">
+                                <a class="inv-icono-link"
+                                   href="<?= base_url('ventas/ver/' . $venta['id_venta']) ?>"
+                                   title="Ver detalle">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <?php if ($puedePagar): ?>
+                                    <a class="inv-icono-link"
+                                       href="<?= base_url('finanzas/cuentas-por-cobrar/pagar/' . $venta['id_cuenta_cobrar']) ?>"
+                                       title="<?= $estadoVenta === 'Parcial' ? 'Cobrar saldo' : 'Registrar cobro' ?>">
+                                        <i class="bi bi-credit-card"></i>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+
+                    </tr>
+
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <div class="tx-sin-coincidencias" data-sin-coincidencias hidden>
+                No hay ventas que coincidan con la búsqueda o el filtro.
+            </div>
+        </div>
+
+    <?php else: ?>
+
+        <div class="inv-sin-resultados">
+            <i class="bi bi-bag-x"></i>
+            <h3>Todavía no hay ventas registradas</h3>
+            <p>Cuando registres una venta, aparecerá en este listado y descontará stock del inventario.</p>
+
+            <a href="<?= base_url('ventas/crear') ?>" class="inv-btn inv-btn-primario">
+                <i class="bi bi-plus-circle"></i> Registrar la primera venta
+            </a>
+        </div>
+
+    <?php endif; ?>
 
 </div>
+
+<script src="<?= base_url('assets/js/validaciones.js') ?>"></script>
 
 </body>
 </html>

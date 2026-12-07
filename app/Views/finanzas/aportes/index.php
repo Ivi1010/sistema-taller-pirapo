@@ -1,174 +1,215 @@
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
-    <title>Aportes municipales</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f5f6f8;
-            padding: 30px;
-            color: #333;
-        }
+    <title>Aportes municipales | Taller de Confección</title>
 
-        .contenedor {
-            max-width: 1100px;
-            margin: auto;
-            background: white;
-            padding: 28px;
-            border-radius: 12px;
-        }
-
-        .resumen {
-            display: flex;
-            gap: 20px;
-            flex-wrap: wrap;
-            margin: 25px 0;
-        }
-
-        .tarjeta {
-            flex: 1;
-            min-width: 220px;
-            padding: 20px;
-            background: #f1f3f5;
-            border-radius: 10px;
-        }
-
-        .tarjeta h3 {
-            margin-top: 0;
-            color: #555;
-        }
-
-        .tarjeta p {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 0;
-        }
-
-        .boton {
-            display: inline-block;
-            padding: 10px 15px;
-            background: #2563eb;
-            color: white;
-            text-decoration: none;
-            border-radius: 6px;
-            font-size: 14px;
-        }
-
-        .mensaje {
-            padding: 12px;
-            background: #dcfce7;
-            color: #166534;
-            border-radius: 6px;
-            margin: 15px 0;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-
-        th, td {
-            padding: 12px;
-            border-bottom: 1px solid #ddd;
-            text-align: left;
-        }
-
-        th {
-            background: #f1f3f5;
-        }
-
-        .sin-datos {
-            text-align: center;
-            padding: 20px;
-        }
-    </style>
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
 <body>
+    <?= view('layouts/_barra_superior') ?>
+    <?= view('layouts/_menu') ?>
 
-<div class="contenedor">
+<div class="contenedor pagina-aportes">
 
-    <h2>Aportes municipales</h2>
+    <!-- ENCABEZADO -->
+    <div class="encabezado-aportes">
 
-    <p>Consulta y registro de los aportes económicos recibidos por el taller.</p>
+        <div>
+            <span class="subtitulo-aportes">
+                <i class="bi bi-bank"></i>
+                GESTIÓN FINANCIERA
+            </span>
 
-    <?php if (session()->getFlashdata('mensaje')): ?>
-        <div class="mensaje">
-            <?= esc(session()->getFlashdata('mensaje')) ?>
+            <h2>Aportes municipales</h2>
+
+            <p>
+                Consulta y registro de los aportes económicos recibidos por el taller.
+            </p>
         </div>
-    <?php endif; ?>
-
-    <a href="<?= base_url('finanzas/aportes/crear') ?>" class="boton">
-        Registrar aporte
-    </a>
-
-    <div class="resumen">
-
-        <div class="tarjeta">
-            <h3>Total de aportes registrados</h3>
-            <p>G. <?= number_format((float) $totalAportes, 0, ',', '.') ?></p>
-        </div>
-
-        <div class="tarjeta">
-            <h3>Cantidad de aportes</h3>
-            <p><?= esc((string) $cantidadAportes) ?></p>
+<a href="<?= base_url('inicio') ?>" class="boton-cancelar-aporte">
+    <i class="bi bi-arrow-left"></i>
+    Volver al inicio
+</a>
+        <div class="icono-encabezado-aportes">
+            <i class="bi bi-building"></i>
         </div>
 
     </div>
 
-    <h3>Historial de aportes</h3>
+    <!-- MENSAJE -->
+    <?php if (session()->getFlashdata('mensaje')): ?>
+        <div class="mensaje-aportes">
+            <i class="bi bi-check-circle-fill"></i>
+            <span><?= esc(session()->getFlashdata('mensaje')) ?></span>
+        </div>
+    <?php endif; ?>
 
-    <div style="overflow-x: auto;">
+    <!-- RESUMEN -->
+    <section class="resumen-aportes">
 
-        <table>
-            <thead>
-                <tr>
-                    <th>N.º</th>
-                    <th>Fecha</th>
-                    <th>Monto</th>
-                    <th>Descripción</th>
-                </tr>
-            </thead>
+        <div class="tarjeta-resumen-aportes">
 
-            <tbody>
+            <div class="resumen-aportes-icono">
+                <i class="bi bi-cash-stack"></i>
+            </div>
 
-                <?php if (!empty($aportes)): ?>
+            <div class="resumen-aportes-contenido">
+                <span class="resumen-aportes-etiqueta">
+                    TOTAL DE APORTES REGISTRADOS
+                </span>
 
-                    <?php foreach ($aportes as $aporte): ?>
+                <strong>
+                    Gs. <?= number_format((float) $totalAportes, 0, ',', '.') ?>
+                </strong>
+
+                <small>Importe acumulado de los aportes municipales.</small>
+            </div>
+
+        </div>
+
+        <div class="tarjeta-resumen-aportes tarjeta-cantidad-aportes">
+
+            <div class="resumen-aportes-icono">
+                <i class="bi bi-journal-check"></i>
+            </div>
+
+            <div class="resumen-aportes-contenido">
+                <span class="resumen-aportes-etiqueta">
+                    CANTIDAD DE REGISTROS
+                </span>
+
+                <strong>
+                    <?= esc((string) $cantidadAportes) ?>
+                </strong>
+
+                <small>Total de aportes registrados en el sistema.</small>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- ACCIÓN PRINCIPAL -->
+    <div class="acciones-aportes">
+
+        <div>
+            <h3>Historial de aportes</h3>
+            <p>Consulta los fondos recibidos por el taller.</p>
+        </div>
+
+        <a href="<?= base_url('finanzas/aportes/crear') ?>" class="boton-nuevo-aporte">
+            <i class="bi bi-plus-circle"></i>
+            Registrar aporte
+        </a>
+
+    </div>
+
+    <!-- TABLA -->
+    <section class="tabla-aportes-contenedor">
+
+        <div class="tabla-aportes-encabezado">
+            <div>
+                <h4>Registros de aportes municipales</h4>
+                <p>Detalle de los importes y fechas registrados.</p>
+            </div>
+
+            <span class="tabla-aportes-icono">
+                <i class="bi bi-list-ul"></i>
+            </span>
+        </div>
+
+        <div class="tabla-aportes-scroll">
+
+            <table class="tabla-aportes">
+
+                <thead>
+                    <tr>
+                        <th>N.º</th>
+                        <th>Fecha de aporte</th>
+                        <th>Monto recibido</th>
+                        <th>Descripción</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <?php if (!empty($aportes)): ?>
+
+                        <?php foreach ($aportes as $aporte): ?>
+
+                            <tr>
+                                <td>
+                                    <span class="numero-aporte">
+                                        #<?= esc($aporte['id_aporte']) ?>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <div class="fecha-aporte">
+                                        <i class="bi bi-calendar3"></i>
+                                        <?= date('d/m/Y', strtotime($aporte['fecha_aporte'])) ?>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <strong class="monto-aporte">
+                                        Gs. <?= number_format((float) $aporte['monto'], 0, ',', '.') ?>
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    <span class="descripcion-aporte">
+                                        <?= esc($aporte['descripcion'] ?? 'Sin descripción') ?>
+                                    </span>
+                                </td>
+                            </tr>
+
+                        <?php endforeach; ?>
+
+                    <?php else: ?>
+
                         <tr>
-                            <td><?= esc($aporte['id_aporte']) ?></td>
+                            <td colspan="4">
+                                <div class="sin-aportes">
+                                    <span class="sin-aportes-icono">
+                                        <i class="bi bi-inbox"></i>
+                                    </span>
 
-                            <td>
-                                <?= date('d/m/Y', strtotime($aporte['fecha_aporte'])) ?>
-                            </td>
+                                    <strong>No hay aportes registrados</strong>
 
-                            <td>
-                                G. <?= number_format((float) $aporte['monto'], 0, ',', '.') ?>
-                            </td>
-
-                            <td>
-                                <?= esc($aporte['descripcion'] ?? 'Sin descripción') ?>
+                                    <p>
+                                        Cuando se registren aportes municipales,
+                                        aparecerán en este historial.
+                                    </p>
+                                </div>
                             </td>
                         </tr>
-                    <?php endforeach; ?>
 
-                <?php else: ?>
+                    <?php endif; ?>
 
-                    <tr>
-                        <td colspan="4" class="sin-datos">
-                            No hay aportes municipales registrados.
-                        </td>
-                    </tr>
+                </tbody>
 
-                <?php endif; ?>
+            </table>
 
-            </tbody>
-        </table>
+        </div>
 
+    </section>
+
+    <!-- NOTA -->
+    <div class="nota-aportes">
+        <i class="bi bi-info-circle"></i>
+
+        <p>
+            Los registros corresponden a los aportes económicos recibidos
+            de la Municipalidad y almacenados en el sistema.
+        </p>
     </div>
 
 </div>

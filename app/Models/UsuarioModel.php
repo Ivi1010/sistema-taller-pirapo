@@ -12,6 +12,7 @@ class UsuarioModel extends Model
     protected $allowedFields = [
         'nombre_usuario',
         'contrasena',
-        'estado'
+        'estado',
+        'id_rol_acceso'
     ];
 }

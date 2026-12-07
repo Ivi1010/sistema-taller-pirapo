@@ -1,252 +1,201 @@
+<?php
+$movimientos = $movimientos ?? [];
+
+$totalEntradas = 0;
+$totalSalidas = 0;
+
+foreach ($movimientos as $m) {
+    if (strtolower((string) ($m['tipo_movimiento'] ?? '')) === 'entrada') {
+        $totalEntradas++;
+    } else {
+        $totalSalidas++;
+    }
+}
+
+// Cantidad con unidad; en centímetros agrega la equivalencia en metros.
+$formatearCantidad = function ($valor, $abreviatura) {
+    $v = (float) $valor;
+    $texto = ($v == floor($v))
+        ? number_format($v, 0, ',', '.')
+        : number_format($v, 2, ',', '.');
+
+    $texto .= $abreviatura !== '' ? ' ' . $abreviatura : '';
+
+    if (strtolower((string) $abreviatura) === 'cm' && abs($v) >= 100) {
+        $m = $v / 100;
+        $texto .= ' (' . number_format($m, ($m == floor($m)) ? 0 : 2, ',', '.') . ' m)';
+    }
+
+    return $texto;
+};
+?>
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= esc($titulo ?? 'Movimientos de inventario') ?></title>
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title><?= esc($titulo) ?></title>
-
-    <style>
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 30px;
-            font-family: Arial, sans-serif;
-            background: #f4f6f8;
-            color: #333;
-        }
-
-        .contenedor {
-            max-width: 1100px;
-            margin: auto;
-        }
-
-        .encabezado {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-
-        h1 {
-            margin: 0;
-        }
-
-        .boton {
-            display: inline-block;
-            padding: 11px 16px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .boton-principal {
-            background: #2563eb;
-            color: white;
-        }
-
-        .boton-volver {
-            background: #6c757d;
-            color: white;
-        }
-
-        .mensaje {
-            padding: 12px 15px;
-            border-radius: 6px;
-            margin-bottom: 15px;
-        }
-
-        .mensaje-exito {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .tabla-contenedor {
-            background: white;
-            border-radius: 8px;
-            overflow-x: auto;
-            border: 1px solid #ddd;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th {
-            background: #f8fafc;
-            padding: 14px;
-            text-align: left;
-            font-size: 13px;
-            border-bottom: 1px solid #ddd;
-        }
-
-        td {
-            padding: 14px;
-            border-bottom: 1px solid #eee;
-            font-size: 14px;
-        }
-
-        .entrada {
-            color: #166534;
-            font-weight: bold;
-        }
-
-        .salida {
-            color: #991b1b;
-            font-weight: bold;
-        }
-
-        .vacio {
-            text-align: center;
-            padding: 40px;
-            color: #6b7280;
-        }
-
-    </style>
-
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/transacciones.css') ?>">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
 <body>
 
-<div class="contenedor">
+<?= view('layouts/_barra_superior') ?>
+<?= view('layouts/_menu') ?>
 
-    <div class="encabezado">
+<div class="contenedor inv-pagina">
 
-        <h1>Movimientos de inventario</h1>
-
+    <div class="inv-encabezado">
         <div>
-
-            <a
-                href="<?= site_url('inventario/productos') ?>"
-                class="boton boton-volver"
-            >
-                ← Productos
-            </a>
-            
-             <a href="<?= base_url('inventario') ?>">Volver</a>
-
+            <span class="inv-etiqueta">INVENTARIO</span>
+            <h1>Movimientos de inventario</h1>
+            <p class="inv-subtitulo-pagina">
+                Historial de entradas (compras) y salidas (ventas), en la unidad de control de cada producto.
+            </p>
         </div>
 
+        <div class="inv-acciones-cab">
+            <a href="<?= site_url('inventario/productos') ?>" class="inv-btn">
+                <i class="bi bi-box-seam"></i> Ver productos
+            </a>
+            <a href="<?= base_url('inventario') ?>" class="inv-btn">
+                <i class="bi bi-arrow-left"></i> Volver
+            </a>
+        </div>
     </div>
 
-
     <?php if (session()->getFlashdata('success')): ?>
-
-        <div class="mensaje mensaje-exito">
-
-            <?= esc(session()->getFlashdata('success')) ?>
-
-        </div>
-
+        <div class="inv-mensaje inv-mensaje-ok"><?= esc(session()->getFlashdata('success')) ?></div>
     <?php endif; ?>
 
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
+    <?php endif; ?>
 
-    <div class="tabla-contenedor">
+    <!-- RESUMEN -->
+    <section class="inv-resumen">
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Movimientos</span>
+            <span class="inv-kpi-valor"><?= count($movimientos) ?></span>
+        </div>
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Entradas</span>
+            <span class="inv-kpi-valor" style="color:#287344;"><?= $totalEntradas ?></span>
+        </div>
+        <div class="inv-kpi">
+            <span class="inv-kpi-etiqueta">Salidas</span>
+            <span class="inv-kpi-valor" style="color:#a52d3c;"><?= $totalSalidas ?></span>
+        </div>
+    </section>
 
-        <?php if (!empty($movimientos)): ?>
+    <?php if (!empty($movimientos)): ?>
 
-            <table>
+        <!-- BÚSQUEDA Y FILTROS -->
+        <div class="tx-filtros">
+            <input type="search" class="tx-buscar" data-buscar
+                   placeholder="Buscar por producto, marca, color o código...">
 
+            <div class="inv-pildoras">
+                <button type="button" class="inv-pildora activa" data-filtro="">Todos</button>
+                <button type="button" class="inv-pildora" data-filtro="entrada">
+                    <span class="inv-punto inv-punto-disponible"></span> Entradas
+                </button>
+                <button type="button" class="inv-pildora" data-filtro="salida">
+                    <span class="inv-punto inv-punto-sin_stock"></span> Salidas
+                </button>
+            </div>
+        </div>
+
+        <div class="inv-resumen-linea" data-contador><?= count($movimientos) ?> registros</div>
+
+        <div class="inv-tabla-wrap" data-lista>
+            <table class="inv-tabla" style="min-width:640px;">
                 <thead>
-
                     <tr>
-
                         <th>Fecha</th>
-
                         <th>Producto</th>
-
+                        <th>Variante</th>
                         <th>Tipo</th>
-
-                        <th>Cantidad</th>
-
-                        <th>Unidad</th>
-
+                        <th class="num">Cantidad</th>
                     </tr>
-
                 </thead>
 
                 <tbody>
+                <?php foreach ($movimientos as $mov): ?>
 
-                <?php foreach ($movimientos as $movimiento): ?>
+                    <?php
+                        $esEntrada = strtolower((string) $mov['tipo_movimiento']) === 'entrada';
+                        $abreviatura = (string) ($mov['abreviatura'] ?? '');
 
-                    <tr>
+                        $variante = trim(implode(' · ', array_filter([
+                            $mov['nombre_marca'] ?? '',
+                            $mov['nombre_color'] ?? '',
+                            $mov['codigo_variante'] ?? '',
+                        ])));
+
+                        $textoFila = mb_strtolower($mov['nombre_producto'] . ' ' . $variante, 'UTF-8');
+                    ?>
+
+                    <tr data-estado="<?= $esEntrada ? 'entrada' : 'salida' ?>"
+                        data-texto="<?= esc($textoFila) ?>">
 
                         <td>
-                            <?= esc($movimiento['fecha']) ?>
+                            <?= !empty($mov['fecha'])
+                                ? esc(date('d/m/Y', strtotime($mov['fecha'])))
+                                : '—' ?>
+                        </td>
+
+                        <td><strong><?= esc($mov['nombre_producto']) ?></strong></td>
+
+                        <td>
+                            <?= $variante !== ''
+                                ? esc($variante)
+                                : '<span class="inv-prod-sub">—</span>' ?>
                         </td>
 
                         <td>
-                            <?= esc($movimiento['nombre_producto']) ?>
+                            <span class="inv-estado <?= $esEntrada ? 'inv-estado-disponible' : 'inv-estado-agotado' ?>">
+                                <i class="bi <?= $esEntrada ? 'bi-box-arrow-in-down' : 'bi-box-arrow-up' ?>"></i>
+                                <?= $esEntrada ? 'Entrada' : 'Salida' ?>
+                            </span>
                         </td>
 
-                        <td>
-
-                            <?php if ($movimiento['tipo_movimiento'] === 'Entrada'): ?>
-
-                                <span class="entrada">
-                                    Entrada
-                                </span>
-
-                            <?php else: ?>
-
-                                <span class="salida">
-                                    <?= esc($movimiento['tipo_movimiento']) ?>
-                                </span>
-
-                            <?php endif; ?>
-
-                        </td>
-
-                        <td>
-                            <?= number_format(
-                                (float) $movimiento['cantidad'],
-                                2,
-                                ',',
-                                '.'
-                            ) ?>
-                        </td>
-
-                        <td>
-                            <?= esc($movimiento['abreviatura']) ?>
+                        <td class="num tx-monto <?= $esEntrada ? 'inv-mov-entrada' : 'inv-mov-salida' ?>">
+                            <?= $esEntrada ? '+' : '−' ?><?= esc($formatearCantidad($mov['cantidad'], $abreviatura)) ?>
                         </td>
 
                     </tr>
 
                 <?php endforeach; ?>
-
                 </tbody>
-
             </table>
 
-        <?php else: ?>
-
-            <div class="vacio">
-
-                <p>
-                    Todavía no existen movimientos de inventario.
-                </p>
-
+            <div class="tx-sin-coincidencias" data-sin-coincidencias hidden>
+                No hay movimientos que coincidan con la búsqueda o el filtro.
             </div>
+        </div>
 
-        <?php endif; ?>
+    <?php else: ?>
 
-    </div>
+        <div class="inv-sin-resultados">
+            <i class="bi bi-arrow-left-right"></i>
+            <h3>Todavía no hay movimientos</h3>
+            <p>Los movimientos se generan al registrar compras (entradas) y ventas (salidas).</p>
+
+            <a href="<?= base_url('compras/crear') ?>" class="inv-btn inv-btn-primario">
+                <i class="bi bi-plus-circle"></i> Registrar una compra
+            </a>
+        </div>
+
+    <?php endif; ?>
 
 </div>
 
-</body>
+<script src="<?= base_url('assets/js/validaciones.js') ?>"></script>
 
+</body>
 </html>

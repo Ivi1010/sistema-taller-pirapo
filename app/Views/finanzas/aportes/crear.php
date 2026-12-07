@@ -1,147 +1,179 @@
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
-    <title>Registrar aporte municipal</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f5f6f8;
-            padding: 30px;
-            color: #333;
-        }
+    <title>Registrar aporte municipal | Taller de Confección</title>
 
-        .contenedor {
-            max-width: 650px;
-            margin: auto;
-            background: white;
-            padding: 28px;
-            border-radius: 12px;
-        }
-
-        label {
-            display: block;
-            margin-top: 20px;
-            font-weight: bold;
-        }
-
-        input, textarea {
-            width: 100%;
-            padding: 12px;
-            margin-top: 8px;
-            box-sizing: border-box;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            font-size: 15px;
-            font-family: Arial, sans-serif;
-        }
-
-        textarea {
-            min-height: 110px;
-            resize: vertical;
-        }
-
-        .botones {
-            display: flex;
-            gap: 10px;
-            margin-top: 25px;
-        }
-
-        .boton {
-            padding: 11px 16px;
-            border: none;
-            border-radius: 6px;
-            text-decoration: none;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        .guardar {
-            background: #2563eb;
-            color: white;
-        }
-
-        .volver {
-            background: #e5e7eb;
-            color: #333;
-        }
-
-        .mensaje-error {
-            padding: 12px;
-            background: #fee2e2;
-            color: #991b1b;
-            border-radius: 6px;
-            margin-bottom: 15px;
-        }
-    </style>
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
 <body>
+    <?= view('layouts/_barra_superior') ?>
+    <?= view('layouts/_menu') ?>
 
-<div class="contenedor">
+<div class="contenedor pagina-crear-aporte">
 
-    <h2>Registrar aporte municipal</h2>
+    <!-- ENCABEZADO -->
+    <div class="encabezado-crear-aporte">
 
-    <p>Completá los datos del aporte recibido.</p>
+        <div>
+            <span class="subtitulo-crear-aporte">
+                <i class="bi bi-bank"></i>
+                GESTIÓN FINANCIERA
+            </span>
 
+            <h2>Registrar aporte municipal</h2>
+
+            <p>
+                Completá los datos correspondientes al aporte económico recibido.
+            </p>
+        </div>
+
+        <div class="icono-crear-aporte">
+            <i class="bi bi-plus-circle"></i>
+        </div>
+
+    </div>
+
+    <!-- ERROR -->
     <?php if (session()->getFlashdata('error')): ?>
-        <div class="mensaje-error">
-            <?= esc(session()->getFlashdata('error')) ?>
+        <div class="mensaje-error-aporte">
+            <i class="bi bi-exclamation-circle-fill"></i>
+            <span><?= esc(session()->getFlashdata('error')) ?></span>
         </div>
     <?php endif; ?>
 
-    <form action="<?= base_url('finanzas/aportes/guardar') ?>" method="post">
+    <!-- FORMULARIO -->
+    <div class="formulario-aporte-contenedor">
 
-        <?= csrf_field() ?>
+        <div class="formulario-aporte-encabezado">
 
-        <label for="fecha_aporte">Fecha del aporte</label>
+            <div class="formulario-aporte-icono">
+                <i class="bi bi-file-earmark-plus"></i>
+            </div>
 
-        <input
-            type="date"
-            id="fecha_aporte"
-            name="fecha_aporte"
-            value="<?= old('fecha_aporte', date('Y-m-d')) ?>"
-            required
-        >
-
-        <label for="monto">Monto recibido (G.)</label>
-
-        <input
-            type="number"
-            id="monto"
-            name="monto"
-            min="0.01"
-            step="0.01"
-            value="<?= old('monto') ?>"
-            placeholder="Ej.: 500000"
-            required
-        >
-
-        <label for="descripcion">Descripción</label>
-
-        <textarea
-            id="descripcion"
-            name="descripcion"
-            placeholder="Detalle del aporte recibido..."
-        ><?= esc(old('descripcion') ?? '') ?></textarea>
-
-        <div class="botones">
-
-            <button type="submit" class="boton guardar">
-                Guardar aporte
-            </button>
-
-            <a
-                href="<?= base_url('finanzas/aportes') ?>"
-                class="boton volver">
-                Cancelar
-            </a>
+            <div>
+                <h3>Información del aporte</h3>
+                <p>Ingresá los datos para registrar el fondo recibido.</p>
+            </div>
 
         </div>
 
-    </form>
+        <form action="<?= base_url('finanzas/aportes/guardar') ?>" method="post">
+
+            <?= csrf_field() ?>
+
+            <div class="formulario-aporte-campos">
+
+                <!-- FECHA -->
+                <div class="campo-aporte">
+                    <label for="fecha_aporte">
+                        Fecha del aporte
+                        <span>*</span>
+                    </label>
+
+                    <div class="campo-aporte-input">
+                        <i class="bi bi-calendar3"></i>
+
+                        <input
+                            type="date"
+                            id="fecha_aporte"
+                            name="fecha_aporte"
+                            value="<?= old('fecha_aporte', date('Y-m-d')) ?>"
+                            required
+                        >
+                    </div>
+
+                    <small>Seleccioná la fecha en que se recibió el aporte.</small>
+                </div>
+
+                <!-- MONTO -->
+                <div class="campo-aporte">
+                    <label for="monto">
+                        Monto recibido
+                        <span>*</span>
+                    </label>
+
+                    <div class="campo-aporte-input campo-monto-aporte">
+                        <span class="prefijo-monto-aporte">Gs.</span>
+
+                        <input
+                            type="number"
+                            id="monto"
+                            name="monto"
+                            min="0.01"
+                            step="0.01"
+                            value="<?= old('monto') ?>"
+                            placeholder="Ej.: 500000"
+                            required
+                        >
+                    </div>
+
+                    <small>Indicá el importe total recibido en guaraníes.</small>
+                </div>
+
+                <!-- DESCRIPCIÓN -->
+                <div class="campo-aporte campo-aporte-completo">
+                    <label for="descripcion">
+                        Descripción del aporte
+                    </label>
+
+                    <div class="campo-aporte-textarea">
+                        <i class="bi bi-card-text"></i>
+
+                        <textarea
+                            id="descripcion"
+                            name="descripcion"
+                            rows="5"
+                            placeholder="Detalle del aporte recibido, su finalidad u otra información relevante..."
+                        ><?= esc(old('descripcion') ?? '') ?></textarea>
+                    </div>
+
+                    <small>
+                        Este campo permite agregar información adicional sobre el aporte.
+                    </small>
+                </div>
+
+            </div>
+
+            <!-- INFORMACIÓN -->
+            <div class="aviso-formulario-aporte">
+                <i class="bi bi-info-circle"></i>
+
+                <p>
+                    Verificá la fecha y el monto antes de guardar.
+                    El aporte registrado se incorporará al historial financiero del taller.
+                </p>
+            </div>
+
+            <!-- BOTONES -->
+            <div class="acciones-formulario-aporte">
+
+                <a href="<?= base_url('finanzas/aportes') ?>" class="boton-cancelar-aporte">
+                    <i class="bi bi-arrow-left"></i>
+                    Cancelar
+                </a>
+
+                <button type="submit" class="boton-guardar-aporte">
+                    <i class="bi bi-check-circle"></i>
+                    Guardar aporte
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+    <div class="nota-crear-aporte">
+        <i class="bi bi-shield-check"></i>
+        <span>Los datos ingresados se utilizarán para el seguimiento de los aportes municipales.</span>
+    </div>
 
 </div>
 

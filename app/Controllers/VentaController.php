@@ -2,12 +2,12 @@
 
 namespace App\Controllers;
 
+use App\Libraries\InventarioService;
 use App\Models\VentaModel;
 use App\Models\DetalleVentaModel;
 use App\Models\PersonaModel;
 use App\Models\ProductoModel;
 use App\Models\PresentacionProductoModel;
-use App\Models\MovimientoInventarioModel;
 use CodeIgniter\Controller;
 
 class VentaController extends Controller
@@ -17,7 +17,6 @@ class VentaController extends Controller
     protected $personaModel;
     protected $productoModel;
     protected $presentacionModel;
-    protected $movimientoModel;
 
     public function __construct()
     {
@@ -26,17 +25,59 @@ class VentaController extends Controller
         $this->personaModel = new PersonaModel();
         $this->productoModel = new ProductoModel();
         $this->presentacionModel = new PresentacionProductoModel();
-        $this->movimientoModel = new MovimientoInventarioModel();
     }
 
-    // Listado de ventas
+    /**
+     * Estado de cobro real de una venta: si tiene cuenta por cobrar, se
+     * calcula con su saldo (así no depende de que venta.estado_pago esté al día).
+     */
+    private function estadoCobro(array $fila): string
+    {
+        if (!isset($fila['saldo_pendiente']) || $fila['saldo_pendiente'] === null) {
+            return $fila['estado_pago'] ?? 'Pendiente';
+        }
+
+        $saldo = (float) $fila['saldo_pendiente'];
+        $montoTotal = (float) ($fila['monto_total'] ?? $fila['total'] ?? 0);
+
+        if ($saldo <= 0) {
+            return 'Pagado';
+        }
+
+        return $saldo < $montoTotal ? 'Parcial' : 'Pendiente';
+    }
+
+    // =====================================================
+    // LISTADO DE VENTAS
+    // =====================================================
+
     public function index()
     {
         $ventas = $this->ventaModel
-            ->select('venta.*, persona.nombre, persona.apellido, persona.cedula')
+            ->select('
+                venta.*,
+                persona.nombre,
+                persona.apellido,
+                persona.cedula,
+                cuenta_cobrar.id_cuenta_cobrar,
+                cuenta_cobrar.monto_total,
+                cuenta_cobrar.saldo_pendiente
+            ')
             ->join('persona', 'persona.id_persona = venta.id_persona')
+            ->join(
+                'cuenta_cobrar',
+                'cuenta_cobrar.id_venta = venta.id_venta',
+                'left'
+            )
             ->orderBy('venta.fecha_venta', 'DESC')
+            ->orderBy('venta.id_venta', 'DESC')
             ->findAll();
+
+        foreach ($ventas as &$venta) {
+            $venta['estado_pago'] = $this->estadoCobro($venta);
+        }
+
+        unset($venta);
 
         return view('inventario/ventas/index', [
             'titulo' => 'Ventas',
@@ -44,7 +85,10 @@ class VentaController extends Controller
         ]);
     }
 
-    // Formulario para registrar una venta
+    // =====================================================
+    // FORMULARIO PARA REGISTRAR UNA VENTA
+    // =====================================================
+
     public function crear()
     {
         $personas = $this->personaModel
@@ -52,50 +96,48 @@ class VentaController extends Controller
             ->findAll();
 
         $productos = $this->productoModel
-            ->select('producto.*, categoria_producto.nombre_categoria')
+            ->select('
+                producto.*,
+                categoria_producto.nombre_categoria,
+                unidad_medida.nombre_unidad,
+                unidad_medida.abreviatura
+            ')
             ->join(
                 'categoria_producto',
                 'categoria_producto.id_categoria = producto.id_categoria'
             )
+            ->join(
+                'unidad_medida',
+                'unidad_medida.id_unidad = producto.id_unidad_base',
+                'left'
+            )
             ->orderBy('producto.nombre_producto', 'ASC')
             ->findAll();
 
-        $presentaciones = $this->presentacionModel->findAll();
+        // Presentaciones con su variante y el stock disponible de esa variante
+        // (en la unidad de control del producto).
+        $servicio = new InventarioService();
+        $stockPorVariante = $servicio->stockPorVariante();
 
-        $db = \Config\Database::connect();
+        $presentaciones = [];
 
-        $movimientos = $db->table('movimiento_inventario')
-            ->select('id_producto, tipo_movimiento, SUM(cantidad) AS total')
-            ->groupBy(['id_producto', 'tipo_movimiento'])
-            ->get()
-            ->getResultArray();
-
-        $stock = [];
-
-        foreach ($movimientos as $movimiento) {
-            $id = $movimiento['id_producto'];
-
-            if (!isset($stock[$id])) {
-                $stock[$id] = 0;
-            }
-
-            if (strtolower($movimiento['tipo_movimiento']) === 'entrada') {
-                $stock[$id] += (float) $movimiento['total'];
-            } elseif (strtolower($movimiento['tipo_movimiento']) === 'salida') {
-                $stock[$id] -= (float) $movimiento['total'];
-            }
+        foreach ($servicio->presentaciones() as $presentacion) {
+            $presentacion['stock'] = $stockPorVariante[$presentacion['id_variante']] ?? 0;
+            $presentaciones[] = $presentacion;
         }
 
         return view('inventario/ventas/crear', [
             'titulo' => 'Registrar venta',
             'personas' => $personas,
             'productos' => $productos,
-            'presentaciones' => $presentaciones,
-            'stock' => $stock
+            'presentaciones' => $presentaciones
         ]);
     }
 
-    // Guardar una venta
+    // =====================================================
+    // GUARDAR UNA VENTA
+    // =====================================================
+
     public function guardar()
     {
         $db = \Config\Database::connect();
@@ -111,6 +153,7 @@ class VentaController extends Controller
         if (
             empty($idPersona) ||
             empty($fecha) ||
+            !\DateTime::createFromFormat('Y-m-d', $fecha) ||
             !in_array($estadoPago, ['Pagado', 'Pendiente'], true) ||
             !is_array($productos) ||
             !is_array($presentaciones) ||
@@ -128,24 +171,31 @@ class VentaController extends Controller
                 ->with('error', 'La persona seleccionada no existe.');
         }
 
+        $servicio = new InventarioService();
+
         $db->transBegin();
 
         try {
             $detalles = [];
             $totalVenta = 0;
 
+            // Cantidad que se descontará de cada variante en toda la venta.
+            $consumo = [];
+            $nombresVariantes = [];
+
             foreach ($productos as $i => $idProducto) {
                 $idPresentacion = $presentaciones[$i];
-                $cantidad = (float) $cantidades[$i];
 
                 if (
                     !is_numeric($cantidades[$i]) ||
-                    $cantidad <= 0 ||
+                    (float) $cantidades[$i] <= 0 ||
                     !ctype_digit((string) $idProducto) ||
                     !ctype_digit((string) $idPresentacion)
                 ) {
                     throw new \Exception('Hay productos con datos inválidos.');
                 }
+
+                $cantidad = (float) $cantidades[$i];
 
                 $producto = $this->productoModel->find($idProducto);
 
@@ -165,37 +215,27 @@ class VentaController extends Controller
                     throw new \Exception('La presentación tiene datos de precio o conversión inválidos.');
                 }
 
-                $cantidadBase = $cantidad * $factor;
+                // La variante se toma de la presentación (no del formulario).
+                $idVariante = $servicio->resolverVariante($presentacion);
 
-                $movimientos = $db->table('movimiento_inventario')
-                    ->select('tipo_movimiento, SUM(cantidad) AS total')
-                    ->where('id_producto', $idProducto)
-                    ->groupBy('tipo_movimiento')
-                    ->get()
-                    ->getResultArray();
-
-                $stockActual = 0;
-
-                foreach ($movimientos as $movimiento) {
-                    if (strtolower($movimiento['tipo_movimiento']) === 'entrada') {
-                        $stockActual += (float) $movimiento['total'];
-                    } elseif (strtolower($movimiento['tipo_movimiento']) === 'salida') {
-                        $stockActual -= (float) $movimiento['total'];
-                    }
-                }
-
-                if ($cantidadBase > $stockActual) {
+                if ($idVariante === null) {
                     throw new \Exception(
-                        'Stock insuficiente para el producto: ' .
-                        $producto['nombre_producto']
+                        'La presentación "' . $presentacion['nombre_presentacion'] .
+                        '" de ' . $producto['nombre_producto'] .
+                        ' no tiene una variante activa asignada. Editá el producto para asignarla.'
                     );
                 }
 
-                $subtotal = round($cantidad * $precio, 2);
-                $totalVenta += $subtotal;
+                $cantidadBase = $cantidad * $factor;
+
+                $consumo[$idVariante] = ($consumo[$idVariante] ?? 0) + $cantidadBase;
+                $nombresVariantes[$idVariante] = $producto['nombre_producto'];
+
+                $totalVenta += round($cantidad * $precio, 2);
 
                 $detalles[] = [
                     'id_producto' => $idProducto,
+                    'id_variante' => $idVariante,
                     'id_presentacion' => $idPresentacion,
                     'cantidad' => $cantidad,
                     'precio' => $precio,
@@ -203,45 +243,68 @@ class VentaController extends Controller
                 ];
             }
 
-            $this->ventaModel->insert([
+            // Controlar el stock de cada variante con el total de la venta.
+            foreach ($consumo as $idVariante => $necesario) {
+                $disponible = $servicio->stockDeVariante((int) $idVariante);
+
+                if ($necesario > $disponible + 0.0001) {
+                    throw new \Exception(
+                        'Stock insuficiente para el producto: ' .
+                        $nombresVariantes[$idVariante]
+                    );
+                }
+            }
+
+            $idVenta = $this->ventaModel->insert([
                 'id_persona' => $idPersona,
                 'fecha_venta' => $fecha,
                 'total' => $totalVenta,
                 'estado_pago' => $estadoPago
-            ]);
+            ], true);
 
-            $idVenta = $this->ventaModel->getInsertID();
+            if (!$idVenta) {
+                throw new \Exception('No se pudo registrar la venta.');
+            }
 
             foreach ($detalles as $detalle) {
-                $this->detalleVentaModel->insert([
+                if (!$db->table('detalle_venta')->insert([
                     'id_venta' => $idVenta,
                     'id_producto' => $detalle['id_producto'],
+                    'id_variante' => $detalle['id_variante'],
                     'id_presentacion' => $detalle['id_presentacion'],
                     'cantidad' => $detalle['cantidad'],
-                    'precio' => $detalle['precio']
-                ]);
+                    'precio' => $detalle['precio'],
+                    'cantidad_base' => $detalle['cantidad_base']
+                ])) {
+                    throw new \Exception('No se pudo registrar uno de los productos vendidos.');
+                }
 
-                $idDetalle = $this->detalleVentaModel->getInsertID();
+                $idDetalle = $db->insertID();
 
-                $this->movimientoModel->insert([
+                if (!$db->table('movimiento_inventario')->insert([
                     'id_producto' => $detalle['id_producto'],
+                    'id_variante' => $detalle['id_variante'],
                     'id_detalle_compra' => null,
                     'id_detalle_venta' => $idDetalle,
                     'tipo_movimiento' => 'Salida',
                     'cantidad' => $detalle['cantidad_base'],
                     'fecha' => $fecha
-                ]);
+                ])) {
+                    throw new \Exception('No se pudo registrar la salida del inventario.');
+                }
             }
 
             // Si la venta es a crédito, generar la cuenta por cobrar.
             if ($estadoPago === 'Pendiente') {
-                $db->table('cuenta_cobrar')->insert([
+                if (!$db->table('cuenta_cobrar')->insert([
                     'id_venta' => $idVenta,
                     'fecha_generacion' => $fecha,
                     'monto_total' => $totalVenta,
                     'saldo_pendiente' => $totalVenta,
                     'estado' => 'Pendiente'
-                ]);
+                ])) {
+                    throw new \Exception('No se pudo generar la cuenta por cobrar.');
+                }
             }
 
             if ($db->transStatus() === false) {
@@ -250,7 +313,7 @@ class VentaController extends Controller
 
             $db->transCommit();
 
-            return redirect()->to(base_url('inventario/ventas'))
+            return redirect()->to(base_url('ventas'))
                 ->with('mensaje', 'La venta se registró correctamente.');
 
         } catch (\Throwable $e) {
@@ -261,34 +324,65 @@ class VentaController extends Controller
         }
     }
 
-    // Ver detalle de una venta
-   public function ver($id)
-{
-    $venta = $this->ventaModel
-        ->select('venta.*, persona.nombre, persona.apellido, persona.cedula')
-        ->join('persona', 'persona.id_persona = venta.id_persona')
-        ->find($id);
+    // =====================================================
+    // VER DETALLE DE UNA VENTA
+    // =====================================================
 
-    if (!$venta) {
-        return redirect()->to(base_url('inventario/ventas'))
-            ->with('error', 'La venta solicitada no existe.');
+    public function ver($id)
+    {
+        $venta = $this->ventaModel
+            ->select('
+                venta.*,
+                persona.nombre,
+                persona.apellido,
+                persona.cedula,
+                cuenta_cobrar.monto_total,
+                cuenta_cobrar.saldo_pendiente
+            ')
+            ->join('persona', 'persona.id_persona = venta.id_persona')
+            ->join(
+                'cuenta_cobrar',
+                'cuenta_cobrar.id_venta = venta.id_venta',
+                'left'
+            )
+            ->find($id);
+
+        if (!$venta) {
+            return redirect()->to(base_url('ventas'))
+                ->with('error', 'La venta solicitada no existe.');
+        }
+
+        $venta['estado_pago'] = $this->estadoCobro($venta);
+
+        $detalles = $this->detalleVentaModel
+            ->select('
+                detalle_venta.*,
+                producto.nombre_producto,
+                presentacion_producto.nombre_presentacion,
+                producto_variante.codigo_variante,
+                marca.nombre_marca,
+                color.nombre_color
+            ')
+            ->join('producto', 'producto.id_producto = detalle_venta.id_producto')
+            ->join(
+                'presentacion_producto',
+                'presentacion_producto.id_presentacion = detalle_venta.id_presentacion',
+                'left'
+            )
+            ->join(
+                'producto_variante',
+                'producto_variante.id_variante = detalle_venta.id_variante',
+                'left'
+            )
+            ->join('marca', 'marca.id_marca = producto_variante.id_marca', 'left')
+            ->join('color', 'color.id_color = producto_variante.id_color', 'left')
+            ->where('detalle_venta.id_venta', $id)
+            ->findAll();
+
+        return view('inventario/ventas/ver', [
+            'titulo' => 'Detalle de venta',
+            'venta' => $venta,
+            'detalles' => $detalles
+        ]);
     }
-
-    $detalles = $this->detalleVentaModel
-        ->select('detalle_venta.*, producto.nombre_producto, presentacion_producto.nombre_presentacion')
-        ->join('producto', 'producto.id_producto = detalle_venta.id_producto')
-        ->join(
-            'presentacion_producto',
-            'presentacion_producto.id_presentacion = detalle_venta.id_presentacion',
-            'left'
-        )
-        ->where('detalle_venta.id_venta', $id)
-        ->findAll();
-
-    return view('inventario/ventas/ver', [
-        'titulo' => 'Detalle de venta',
-        'venta' => $venta,
-        'detalles' => $detalles
-    ]);
-}
 }

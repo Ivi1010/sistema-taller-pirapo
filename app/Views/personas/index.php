@@ -1,3 +1,9 @@
+<?php
+$rolAcceso = session()->get('rol');
+
+$esAdministrador = $rolAcceso === 'Administrador';
+$esAyudante = $rolAcceso === 'Ayudante';
+?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -6,82 +12,106 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Personas - Taller de Confección</title>
+    <title>Personas | Taller de Confección</title>
 
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet"
     >
 
-    <style>
-        .filtros-personas {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 20px;
-        }
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    >
 
-        .filtro-btn {
-            border: 1px solid #dee2e6;
-            background-color: #fff;
-            color: #495057;
-            padding: 7px 18px;
-            border-radius: 20px;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .filtro-btn:hover {
-            background-color: #f1f3f5;
-        }
-
-        .filtro-btn.activo {
-            background-color: #0d6efd;
-            color: white;
-            border-color: #0d6efd;
-        }
-
-        .dato-secundario {
-            display: block;
-            font-size: 0.85rem;
-            color: #6c757d;
-        }
-    </style>
-
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
 </head>
 
-<body>
+<body class="pagina-personas">
+    <?= view('layouts/_menu') ?>
 
-<div class="container mt-5">
+<div class="contenedor-personas">
 
     <!-- ENCABEZADO -->
+    <header class="encabezado-personas">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="encabezado-personas-texto">
 
-        <div>
-            <h1>Personas</h1>
+            <span class="etiqueta-personas">
+                <i class="bi bi-people"></i>
+                Administración
+            </span>
 
-            <p class="text-muted">
-                Gestión de personas registradas
+            <h1>Gestión de personas</h1>
+
+            <p>
+                <?= $esAdministrador
+                    ? 'Administrá y consultá las personas registradas en el sistema.'
+                    : 'Consultá las personas registradas y gestioná las alumnas.' ?>
             </p>
+
         </div>
 
-        <a
-            href="<?= base_url('personas/nueva') ?>"
-            class="btn btn-primary"
-        >
-            + Nueva persona
-        </a>
+        <div class="acciones-encabezado-personas">
 
-    </div>
+            <a href="<?= base_url('inicio') ?>" class="boton-volver-personas">
+                <i class="bi bi-arrow-left"></i>
+                Volver al inicio
+            </a>
 
-    <div class="card">
+            <a href="<?= base_url('personas/nueva') ?>" class="boton-nueva-persona">
+                <i class="bi bi-plus-lg"></i>
+                <?= $esAdministrador ? 'Nueva persona' : 'Nueva alumna' ?>
+            </a>
 
-        <div class="card-body">
+        </div>
 
-            <!-- FILTROS -->
+    </header>
 
-            <div class="filtros-personas">
+
+    <!-- AVISO PARA AYUDANTE -->
+    <?php if ($esAyudante): ?>
+
+        <div class="aviso-personas">
+            <i class="bi bi-info-circle-fill"></i>
+
+            <div>
+                <strong>Acceso de ayudante</strong>
+                <p>
+                    Puede consultar todas las personas y registrar o editar únicamente alumnas.
+                </p>
+            </div>
+        </div>
+
+    <?php endif; ?>
+
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <section class="panel-personas">
+
+        <div class="panel-personas-encabezado">
+
+            <div>
+                <h2>Personas registradas</h2>
+                <p>Consultá la información y utilizá los filtros para encontrar registros.</p>
+            </div>
+
+            <div class="icono-panel-personas">
+                <i class="bi bi-person-lines-fill"></i>
+            </div>
+
+        </div>
+
+
+        <!-- FILTROS -->
+        <div class="filtros-personas">
+
+            <span class="filtros-personas-titulo">
+                <i class="bi bi-funnel"></i>
+                Filtrar por rol
+            </span>
+
+            <div class="filtros-personas-botones">
 
                 <button
                     type="button"
@@ -96,6 +126,7 @@
                     class="filtro-btn"
                     data-filtro="alumna"
                 >
+                    <i class="bi bi-mortarboard"></i>
                     Alumnas
                 </button>
 
@@ -104,6 +135,7 @@
                     class="filtro-btn"
                     data-filtro="cliente"
                 >
+                    <i class="bi bi-person"></i>
                     Clientes
                 </button>
 
@@ -112,281 +144,310 @@
                     class="filtro-btn"
                     data-filtro="proveedor"
                 >
+                    <i class="bi bi-truck"></i>
                     Proveedores
                 </button>
 
             </div>
 
-            <!-- BUSCADOR -->
+        </div>
 
-            <div class="col-md-6 mb-4">
 
-                <label for="buscador" class="form-label">
-                    Buscar persona
-                </label>
+        <!-- BUSCADOR -->
+        <div class="buscador-personas">
 
-                <div class="input-group">
+            <label for="buscador">
+                Buscar persona
+            </label>
 
-                    <span class="input-group-text">
-                        🔎
-                    </span>
+            <div class="buscador-personas-campo">
 
-                    <input
-                        type="text"
-                        id="buscador"
-                        class="form-control"
-                        placeholder="Cédula, nombre, razón social o RUC..."
-                    >
+                <i class="bi bi-search"></i>
 
-                </div>
+                <input
+                    type="text"
+                    id="buscador"
+                    placeholder="Cédula, nombre, razón social o RUC..."
+                    autocomplete="off"
+                >
 
             </div>
 
-            <!-- TABLA -->
-
-            <div class="table-responsive">
-
-                <table class="table table-hover align-middle">
-
-                    <thead>
-
-                        <tr>
-                            <th>ID</th>
-                            <th>Tipo de persona</th>
-                            <th>Identificación</th>
-                            <th>Teléfono</th>
-                            <th>Dirección</th>
-                            <th>Roles</th>
-                            <th>Curso</th>
-                            <th>Estado</th>
-                            <th>Acciones</th>
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        <?php if (!empty($personas)): ?>
-
-                            <?php foreach ($personas as $persona): ?>
-
-                                <?php
-
-                                $rolesPersona = strtolower(
-                                    $persona['roles'] ?? ''
-                                );
-
-                                $tipoPersona = $persona['tipo_persona'] ?? 'Fisica';
-
-                                $esJuridica = strtolower($tipoPersona) === 'juridica';
-
-                                ?>
-
-                                <tr
-                                    class="persona-fila"
-                                    data-roles="<?= esc($rolesPersona) ?>"
-                                >
-
-                                    <!-- ID -->
-
-                                    <td>
-                                        <?= esc($persona['id_persona']) ?>
-                                    </td>
-
-                                    <!-- TIPO DE PERSONA -->
-
-                                    <td>
-
-                                        <?php if ($esJuridica): ?>
-
-                                            <span class="badge bg-info text-dark">
-                                                Jurídica
-                                            </span>
-
-                                        <?php else: ?>
-
-                                            <span class="badge bg-primary">
-                                                Física
-                                            </span>
-
-                                        <?php endif; ?>
-
-                                    </td>
-
-                                    <!-- IDENTIFICACIÓN -->
-
-                                    <td>
-
-                                        <?php if ($esJuridica): ?>
-
-                                            <strong>
-                                                <?= esc($persona['razon_social'] ?? '') ?>
-                                            </strong>
-
-                                            <span class="dato-secundario">
-                                                RUC:
-                                                <?= esc($persona['ruc'] ?? 'No registrado') ?>
-                                            </span>
-
-                                        <?php else: ?>
-
-                                            <strong>
-                                                <?= esc(
-                                                    trim(
-                                                        ($persona['nombre'] ?? '') . ' ' .
-                                                        ($persona['apellido'] ?? '')
-                                                    )
-                                                ) ?>
-                                            </strong>
-
-                                            <span class="dato-secundario">
-                                                C.I.:
-                                                <?= esc($persona['cedula'] ?? 'No registrada') ?>
-                                            </span>
-
-                                        <?php endif; ?>
-
-                                    </td>
-
-                                    <!-- TELÉFONO -->
-
-                                    <td>
-                                        <?= esc($persona['telefono'] ?? '') ?>
-                                    </td>
-
-                                    <!-- DIRECCIÓN -->
-
-                                    <td>
-                                        <?= esc($persona['direccion'] ?? '') ?>
-                                    </td>
-
-                                    <!-- ROLES -->
-
-                                    <td>
-
-                                        <?php if (!empty($persona['roles'])): ?>
-
-                                            <?= esc($persona['roles']) ?>
-
-                                        <?php else: ?>
-
-                                            <span class="text-muted">
-                                                Sin rol
-                                            </span>
-
-                                        <?php endif; ?>
-
-                                    </td>
-
-                                    <!-- CURSO -->
-
-                                    <td>
-
-                                        <?php if (!empty($persona['nombre_curso'])): ?>
-
-                                            <?= esc($persona['nombre_curso']) ?>
-
-                                        <?php else: ?>
-
-                                            <span class="text-muted">
-                                                No corresponde
-                                            </span>
-
-                                        <?php endif; ?>
-
-                                    </td>
-
-                                    <!-- ESTADO -->
-
-                                    <td>
-
-                                        <?php if (!empty($persona['estado_inscripcion'])): ?>
-
-                                            <?php if ($persona['estado_inscripcion'] === 'Activa'): ?>
-
-                                                <span class="badge bg-success">
-                                                    Activa
-                                                </span>
-
-                                            <?php else: ?>
-
-                                                <span class="badge bg-secondary">
-                                                    Inactiva
-                                                </span>
-
-                                            <?php endif; ?>
-
-                                        <?php else: ?>
-
-                                            <span class="text-muted">
-                                                No corresponde
-                                            </span>
-
-                                        <?php endif; ?>
-
-                                    </td>
-
-                                    <!-- ACCIONES -->
-
-                                    <td>
-
-                                        <a
-                                            href="<?= base_url('personas/editar/' . $persona['id_persona']) ?>"
-                                            class="btn btn-sm btn-warning mb-1"
-                                        >
-                                            Editar
-                                        </a>
-
-                                        <a
-                                            href="<?= base_url('personas/eliminar/' . $persona['id_persona']) ?>"
-                                            class="btn btn-sm btn-danger mb-1"
-                                            onclick="return confirm('¿Está segura de que desea eliminar esta persona?')"
-                                        >
-                                            Eliminar
-                                        </a>
-
-                                    </td>
-
-                                </tr>
-
-                            <?php endforeach; ?>
-
-                            <!-- SIN RESULTADOS DE BÚSQUEDA -->
-
-                            <tr id="sinResultados" style="display: none;">
-
-                                <td colspan="9" class="text-center text-muted">
-                                    No se encontraron personas con esos criterios.
-                                </td>
-
-                            </tr>
-
-                        <?php else: ?>
-
-                            <tr>
-
-                                <td colspan="9" class="text-center text-muted">
-                                    No hay personas registradas.
-                                </td>
-
-                            </tr>
-
-                        <?php endif; ?>
-
-                    </tbody>
-
-                </table>
-
-            </div>
+            <span class="ayuda-buscador-personas">
+                Podés buscar por datos personales o identificación.
+            </span>
 
         </div>
 
-    </div>
+
+        <!-- TABLA -->
+        <div class="tabla-personas-contenedor">
+
+            <table class="tabla-personas">
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Tipo</th>
+                        <th>Identificación</th>
+                        <th>Teléfono</th>
+                        <th>Dirección</th>
+                        <th>Roles</th>
+                        <th>Curso</th>
+                        <th>Estado</th>
+                        <th class="columna-acciones-personas">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <?php if (!empty($personas)): ?>
+
+                        <?php foreach ($personas as $persona): ?>
+
+                            <?php
+                            $rolesPersona = strtolower(
+                                trim($persona['roles'] ?? '')
+                            );
+
+                            $listaRoles = preg_split('/[,;|]/', $rolesPersona);
+                            $listaRoles = array_map('trim', $listaRoles);
+
+                            $esAlumna = in_array('alumna', $listaRoles, true);
+
+                            $puedeEditarPersona =
+                                $esAdministrador ||
+                                ($esAyudante && $esAlumna);
+
+                            $tipoPersona = $persona['tipo_persona'] ?? 'Fisica';
+
+                            $esJuridica = strtolower($tipoPersona) === 'juridica';
+                            ?>
+
+                            <tr
+                                class="persona-fila"
+                                data-roles="<?= esc($rolesPersona) ?>"
+                            >
+
+                                <td>
+                                    <span class="id-persona">
+                                        #<?= esc($persona['id_persona']) ?>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <?php if ($esJuridica): ?>
+
+                                        <span class="tipo-persona tipo-juridica">
+                                            <i class="bi bi-building"></i>
+                                            Jurídica
+                                        </span>
+
+                                    <?php else: ?>
+
+                                        <span class="tipo-persona tipo-fisica">
+                                            <i class="bi bi-person"></i>
+                                            Física
+                                        </span>
+
+                                    <?php endif; ?>
+                                </td>
+
+                                <td class="identificacion-persona">
+
+                                    <?php if ($esJuridica): ?>
+
+                                        <strong>
+                                            <?= esc($persona['razon_social'] ?? '') ?>
+                                        </strong>
+
+                                        <span>
+                                            RUC:
+                                            <?= esc($persona['ruc'] ?? 'No registrado') ?>
+                                        </span>
+
+                                    <?php else: ?>
+
+                                        <strong>
+                                            <?= esc(
+                                                trim(
+                                                    ($persona['nombre'] ?? '') . ' ' .
+                                                    ($persona['apellido'] ?? '')
+                                                )
+                                            ) ?>
+                                        </strong>
+
+                                        <span>
+                                            C.I.:
+                                            <?= esc($persona['cedula'] ?? 'No registrada') ?>
+                                        </span>
+
+                                    <?php endif; ?>
+
+                                </td>
+
+                                <td>
+                                    <span class="dato-tabla-personas">
+                                        <i class="bi bi-telephone"></i>
+                                        <?= esc($persona['telefono'] ?? '—') ?>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="direccion-persona">
+                                        <?= esc($persona['direccion'] ?? '—') ?>
+                                    </span>
+                                </td>
+
+                                <td>
+
+                                    <?php if (!empty($persona['roles'])): ?>
+
+                                        <span class="roles-persona">
+                                            <?= esc($persona['roles']) ?>
+                                        </span>
+
+                                    <?php else: ?>
+
+                                        <span class="dato-vacio-personas">
+                                            Sin rol
+                                        </span>
+
+                                    <?php endif; ?>
+
+                                </td>
+
+                                <td>
+
+                                    <?php if (!empty($persona['nombre_curso'])): ?>
+
+                                        <span class="curso-persona">
+                                            <?= esc($persona['nombre_curso']) ?>
+                                        </span>
+
+                                    <?php else: ?>
+
+                                        <span class="dato-vacio-personas">
+                                            No corresponde
+                                        </span>
+
+                                    <?php endif; ?>
+
+                                </td>
+
+                                <td>
+
+                                    <?php if (!empty($persona['estado_inscripcion'])): ?>
+
+                                        <?php if ($persona['estado_inscripcion'] === 'Activa'): ?>
+
+                                            <span class="estado-persona estado-activa">
+                                                <span></span>
+                                                Activa
+                                            </span>
+
+                                        <?php else: ?>
+
+                                            <span class="estado-persona estado-inactiva">
+                                                <span></span>
+                                                Inactiva
+                                            </span>
+
+                                        <?php endif; ?>
+
+                                    <?php else: ?>
+
+                                        <span class="dato-vacio-personas">
+                                            No corresponde
+                                        </span>
+
+                                    <?php endif; ?>
+
+                                </td>
+
+                                <td class="acciones-persona">
+
+                                    <?php if ($puedeEditarPersona): ?>
+
+                                        <a
+                                            href="<?= base_url('personas/editar/' . $persona['id_persona']) ?>"
+                                            class="boton-editar-persona"
+                                            title="Editar persona"
+                                        >
+                                            <i class="bi bi-pencil-square"></i>
+                                            Editar
+                                        </a>
+
+                                    <?php endif; ?>
+
+                                    <?php if ($esAdministrador): ?>
+
+                                        <a
+                                            href="<?= base_url('personas/eliminar/' . $persona['id_persona']) ?>"
+                                            class="boton-eliminar-persona"
+                                            title="Eliminar persona"
+                                            onclick="return confirm('¿Está segura de que desea eliminar esta persona?')"
+                                        >
+                                            <i class="bi bi-trash3"></i>
+                                            Eliminar
+                                        </a>
+
+                                    <?php endif; ?>
+
+                                    <?php if (!$puedeEditarPersona && !$esAdministrador): ?>
+
+                                        <span class="solo-consulta-persona">
+                                            <i class="bi bi-eye"></i>
+                                            Solo consulta
+                                        </span>
+
+                                    <?php endif; ?>
+
+                                </td>
+
+                            </tr>
+
+                        <?php endforeach; ?>
+
+                        <tr id="sinResultados" style="display: none;">
+
+                            <td colspan="9" class="sin-resultados-personas">
+                                <i class="bi bi-search"></i>
+                                <strong>No se encontraron personas</strong>
+                                <span>Probá con otro término o seleccioná un filtro diferente.</span>
+                            </td>
+
+                        </tr>
+
+                    <?php else: ?>
+
+                        <tr>
+                            <td colspan="9" class="sin-resultados-personas">
+                                <i class="bi bi-people"></i>
+                                <strong>No hay personas registradas</strong>
+                                <span>Cuando registres una persona, aparecerá en esta lista.</span>
+                            </td>
+                        </tr>
+
+                    <?php endif; ?>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <div class="pie-tabla-personas">
+            <i class="bi bi-shield-check"></i>
+            La información se muestra según los permisos de acceso del usuario.
+        </div>
+
+    </section>
 
 </div>
 
-<script>
 
+<script>
 /*
 |--------------------------------------------------------------------------
 | FILTROS DE PERSONAS
@@ -394,15 +455,33 @@
 */
 
 const botonesFiltro = document.querySelectorAll('.filtro-btn');
-
 const filas = document.querySelectorAll('.persona-fila');
-
 const buscador = document.getElementById('buscador');
-
 const sinResultados = document.getElementById('sinResultados');
 
 let filtroActual = 'todas';
 
+
+/*
+|--------------------------------------------------------------------------
+| NORMALIZAR TEXTO
+|--------------------------------------------------------------------------
+*/
+
+function normalizarTexto(texto) {
+    return texto
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| CAMBIAR FILTRO
+|--------------------------------------------------------------------------
+*/
 
 botonesFiltro.forEach(function (boton) {
 
@@ -429,66 +508,52 @@ botonesFiltro.forEach(function (boton) {
 |--------------------------------------------------------------------------
 */
 
-buscador.addEventListener('input', function () {
+if (buscador) {
 
-    aplicarFiltros();
+    buscador.addEventListener('input', function () {
+        aplicarFiltros();
+    });
 
-});
+}
 
 
 /*
 |--------------------------------------------------------------------------
-| FUNCIÓN PRINCIPAL DE FILTRADO
+| APLICAR FILTROS Y BÚSQUEDA
 |--------------------------------------------------------------------------
 */
 
 function aplicarFiltros() {
 
-    const texto = buscador.value.toLowerCase().trim();
+    const texto = buscador ? normalizarTexto(buscador.value) : '';
 
     let cantidadVisible = 0;
 
     filas.forEach(function (fila) {
 
-        const contenido = fila.textContent.toLowerCase();
-
-        const roles = fila.dataset.roles || '';
+        const contenido = normalizarTexto(fila.textContent);
+        const roles = normalizarTexto(fila.dataset.roles || '');
 
         let coincideCategoria = false;
 
-
-        // Comprobar categoría
-
         if (filtroActual === 'todas') {
-
             coincideCategoria = true;
 
         } else if (filtroActual === 'alumna') {
-
             coincideCategoria = roles.includes('alumna');
 
         } else if (filtroActual === 'cliente') {
-
             coincideCategoria = roles.includes('cliente');
 
         } else if (filtroActual === 'proveedor') {
-
             coincideCategoria = roles.includes('proveedor');
-
         }
 
-
-        // Comprobar búsqueda
-
         const coincideBusqueda = contenido.includes(texto);
-
-
-        // Mostrar u ocultar fila
 
         if (coincideCategoria && coincideBusqueda) {
 
             fila.style.display = '';
-
             cantidadVisible++;
 
         } else {
@@ -499,9 +564,6 @@ function aplicarFiltros() {
 
     });
 
-
-    // Mostrar mensaje cuando no hay coincidencias
-
     if (sinResultados) {
 
         sinResultados.style.display =
@@ -510,9 +572,7 @@ function aplicarFiltros() {
     }
 
 }
-
 </script>
 
 </body>
-
 </html>

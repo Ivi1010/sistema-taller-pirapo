@@ -1,14 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Mensualidades - Taller de Confección</title>
 
@@ -17,114 +13,163 @@
         rel="stylesheet"
     >
 
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    >
+
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
 </head>
 
 <body>
+    <?= view('layouts/_barra_superior') ?>
+    <?= view('layouts/_menu') ?>
 
-<div class="container mt-5">
+<?php
+$totalAlumnas = !empty($alumnas) ? count($alumnas) : 0;
+?>
 
-    <!-- ENCABEZADO -->
+<div class="pagina-mensualidades">
 
-    <div class="mb-4">
+    <div class="mensualidades-contenedor">
 
-        <h1>
-            Mensualidades
-        </h1>
+        <!-- ENCABEZADO -->
 
-        <p class="text-muted mb-0">
-            Control de pagos de las alumnas
-        </p>
+        <header class="encabezado-mensualidades">
 
-    </div>
+            <div class="encabezado-mensualidades-texto">
 
-
-    <!-- BUSCADOR -->
-
-    <div class="card shadow-sm mb-4">
-
-        <div class="card-body">
-
-            <label
-                for="buscador"
-                class="form-label fw-bold"
-            >
-                Buscar alumna
-            </label>
-
-            <div class="input-group">
-
-                <span class="input-group-text">
-                    🔎
+                <span class="mensualidades-etiqueta">
+                    <i class="bi bi-wallet2"></i>
+                    GESTIÓN ACADÉMICA Y FINANCIERA
                 </span>
+
+                <h1>Mensualidades</h1>
+
+                <p>
+                    Administración y seguimiento de los pagos de las alumnas inscritas.
+                </p>
+
+            </div>
+<a href="<?= base_url('inicio') ?>" class="boton-volver-inicio-mensualidades">
+    <i class="bi bi-house-door"></i>
+    Volver al inicio
+</a>
+            <div class="mensualidades-icono-principal">
+                <i class="bi bi-calendar2-check"></i>
+            </div>
+
+        </header>
+
+
+        <!-- RESUMEN -->
+
+        <section class="resumen-mensualidades">
+
+            <div class="tarjeta-resumen-mensualidades">
+
+                <div class="resumen-mensualidades-icono">
+                    <i class="bi bi-people"></i>
+                </div>
+
+                <div>
+                    <span>Alumnas inscritas</span>
+                    <strong><?= $totalAlumnas ?></strong>
+                    <small>Con inscripción activa</small>
+                </div>
+
+            </div>
+
+            <div class="tarjeta-resumen-mensualidades tarjeta-resumen-descripcion">
+
+                <div class="resumen-mensualidades-icono resumen-icono-secundario">
+                    <i class="bi bi-cash-coin"></i>
+                </div>
+
+                <div>
+                    <span>Control de cuotas</span>
+                    <strong>Mensualidades</strong>
+                    <small>Consulta y registro de pagos</small>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- MENSAJES -->
+
+        <?php if (session()->getFlashdata('success')): ?>
+
+            <div class="alerta-mensualidades alerta-mensualidades-exito">
+                <i class="bi bi-check-circle-fill"></i>
+                <span><?= esc(session()->getFlashdata('success')) ?></span>
+            </div>
+
+        <?php endif; ?>
+
+
+        <?php if (session()->getFlashdata('error')): ?>
+
+            <div class="alerta-mensualidades alerta-mensualidades-error">
+                <i class="bi bi-exclamation-circle-fill"></i>
+                <span><?= esc(session()->getFlashdata('error')) ?></span>
+            </div>
+
+        <?php endif; ?>
+
+
+        <!-- PANEL PRINCIPAL -->
+
+        <section class="panel-listado-mensualidades">
+
+            <div class="encabezado-panel-mensualidades">
+
+                <div>
+                    <h2>Alumnas inscritas</h2>
+                    <p>Seleccioná una alumna para consultar o registrar sus mensualidades.</p>
+                </div>
+
+                <span class="contador-alumnas-mensualidades">
+                    <i class="bi bi-person-check"></i>
+                    <?= $totalAlumnas ?> alumnas
+                </span>
+
+            </div>
+
+
+            <!-- BUSCADOR -->
+
+            <div class="buscador-mensualidades">
+
+                <i class="bi bi-search"></i>
 
                 <input
                     type="text"
                     id="buscador"
-                    class="form-control"
                     placeholder="Buscar por nombre, apellido o cédula..."
+                    autocomplete="off"
                 >
+
+                <span class="buscador-ayuda">Buscar alumna</span>
 
             </div>
 
-        </div>
 
-    </div>
+            <!-- TABLA -->
 
+            <div class="tabla-mensualidades-contenedor">
 
-    <!-- MENSAJES -->
-
-    <?php if (session()->getFlashdata('success')): ?>
-
-        <div class="alert alert-success">
-            <?= esc(session()->getFlashdata('success')) ?>
-        </div>
-
-    <?php endif; ?>
-
-
-    <?php if (session()->getFlashdata('error')): ?>
-
-        <div class="alert alert-danger">
-            <?= esc(session()->getFlashdata('error')) ?>
-        </div>
-
-    <?php endif; ?>
-
-
-    <!-- LISTADO DE ALUMNAS -->
-
-    <div class="card shadow-sm">
-
-        <div class="card-body">
-
-            <div class="table-responsive">
-
-                <table class="table table-hover align-middle">
+                <table class="tabla-mensualidades">
 
                     <thead>
-
                         <tr>
-
-                            <th>
-                                Alumna
-                            </th>
-
-                            <th>
-                                Cédula
-                            </th>
-
-                            <th>
-                                Curso
-                            </th>
-
-                            <th class="text-center">
-                                Acciones
-                            </th>
-
+                            <th>Alumna</th>
+                            <th>Cédula</th>
+                            <th>Curso</th>
+                            <th class="columna-acciones-mensualidades">Acciones</th>
                         </tr>
-
                     </thead>
-
 
                     <tbody id="tablaAlumnas">
 
@@ -134,101 +179,82 @@
 
                             <tr>
 
-                                <!-- ALUMNA -->
-
                                 <td>
+                                    <div class="identidad-alumna-mensualidades">
 
-                                    <strong>
+                                        <div class="avatar-alumna-mensualidades">
+                                            <i class="bi bi-person"></i>
+                                        </div>
 
-                                        <?= esc(
-                                            $alumna['nombre'] . ' ' .
-                                            $alumna['apellido']
-                                        ) ?>
+                                        <strong>
+                                            <?= esc($alumna['nombre'] . ' ' . $alumna['apellido']) ?>
+                                        </strong>
 
-                                    </strong>
-
+                                    </div>
                                 </td>
 
-
-                                <!-- CÉDULA -->
-
                                 <td>
-
-                                    <?= esc(
-                                        $alumna['cedula']
-                                    ) ?>
-
+                                    <span class="cedula-alumna-mensualidades">
+                                        <?= esc($alumna['cedula']) ?>
+                                    </span>
                                 </td>
 
-
-                                <!-- CURSO -->
-
                                 <td>
-
-                                    <?= esc(
-                                        $alumna['nombre_curso']
-                                    ) ?>
-
+                                    <span class="curso-alumna-mensualidades">
+                                        <i class="bi bi-book"></i>
+                                        <?= esc($alumna['nombre_curso']) ?>
+                                    </span>
                                 </td>
 
-
-                                <!-- ACCIONES -->
-
-                                <td class="text-center">
-
-                                    <div class="d-flex justify-content-center gap-2">
-
-                                        <!-- VER PAGOS -->
+                                <td>
+                                    <div class="acciones-alumna-mensualidades">
 
                                         <a
-                                            href="<?= base_url(
-                                                'mensualidades/alumna/' .
-                                                $alumna['id_inscripcion']
-                                            ) ?>"
-                                            class="btn btn-sm btn-primary"
+                                            href="<?= base_url('mensualidades/alumna/' . $alumna['id_inscripcion']) ?>"
+                                            class="btn-ver-pagos-mensualidades"
                                         >
-
+                                            <i class="bi bi-eye"></i>
                                             Ver pagos
-
                                         </a>
 
-
-                                        <!-- REGISTRAR MENSUALIDAD -->
-
                                         <a
-                                            href="<?= base_url(
-                                                'mensualidades/registrar/' .
-                                                $alumna['id_inscripcion']
-                                            ) ?>"
-                                            class="btn btn-sm btn-success"
+                                            href="<?= base_url('mensualidades/registrar/' . $alumna['id_inscripcion']) ?>"
+                                            class="btn-registrar-mensualidad"
                                         >
-
-                                            + Registrar mensualidad
-
+                                            <i class="bi bi-plus-circle"></i>
+                                            Registrar
                                         </a>
 
                                     </div>
-
                                 </td>
 
                             </tr>
 
                         <?php endforeach; ?>
 
+                        <tr id="filaSinResultados" class="fila-sin-resultados-mensualidades">
+                            <td colspan="4">
+                                <i class="bi bi-search"></i>
+                                No se encontraron alumnas con ese criterio de búsqueda.
+                            </td>
+                        </tr>
 
                     <?php else: ?>
 
                         <tr>
+                            <td colspan="4">
+                                <div class="estado-vacio-mensualidades">
+                                    <div class="estado-vacio-icono">
+                                        <i class="bi bi-people"></i>
+                                    </div>
 
-                            <td
-                                colspan="4"
-                                class="text-center text-muted py-4"
-                            >
+                                    <strong>No hay alumnas inscritas</strong>
 
-                                No hay alumnas con inscripción activa.
-
+                                    <p>
+                                        Todavía no hay alumnas con inscripción activa para consultar sus mensualidades.
+                                    </p>
+                                </div>
                             </td>
-
                         </tr>
 
                     <?php endif; ?>
@@ -239,6 +265,17 @@
 
             </div>
 
+        </section>
+
+
+        <!-- NOTA INFORMATIVA -->
+
+        <div class="nota-mensualidades">
+            <i class="bi bi-info-circle"></i>
+            <span>
+                Desde esta sección podés consultar el historial de pagos de cada alumna
+                y registrar nuevas mensualidades.
+            </span>
         </div>
 
     </div>
@@ -249,39 +286,45 @@
 <!-- BUSCADOR -->
 
 <script>
+document.addEventListener('DOMContentLoaded', function () {
 
-const buscador = document.getElementById('buscador');
+    const buscador = document.getElementById('buscador');
+    const tabla = document.getElementById('tablaAlumnas');
+    const filaSinResultados = document.getElementById('filaSinResultados');
 
-const filas = document.querySelectorAll(
-    '#tablaAlumnas tr'
-);
+    if (!buscador || !tabla) {
+        return;
+    }
 
-buscador.addEventListener('keyup', function () {
+    buscador.addEventListener('input', function () {
 
-    const texto = this.value.toLowerCase();
+        const texto = this.value.toLowerCase().trim();
 
-    filas.forEach(function (fila) {
+        const filas = tabla.querySelectorAll('tr:not(#filaSinResultados)');
+        let coincidencias = 0;
 
-        const contenido =
-            fila.textContent.toLowerCase();
+        filas.forEach(function (fila) {
 
-        if (contenido.includes(texto)) {
+            const contenido = fila.textContent.toLowerCase();
+            const coincide = contenido.includes(texto);
 
-            fila.style.display = '';
+            fila.style.display = coincide ? '' : 'none';
 
-        } else {
+            if (coincide) {
+                coincidencias++;
+            }
 
-            fila.style.display = 'none';
+        });
 
+        if (filaSinResultados) {
+            filaSinResultados.style.display =
+                coincidencias === 0 && filas.length > 0 ? 'table-row' : 'none';
         }
 
     });
 
 });
-
 </script>
 
-
 </body>
-
 </html>

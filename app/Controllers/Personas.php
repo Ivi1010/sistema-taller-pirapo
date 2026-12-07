@@ -26,6 +26,53 @@ class Personas extends BaseController
     }
 
     // ==========================================
+    // CONTROL DE ACCESO
+    // ==========================================
+
+    private function esAdministrador(): bool
+    {
+        return session()->get('rol') === 'Administrador';
+    }
+
+    private function esAyudante(): bool
+    {
+        return session()->get('rol') === 'Ayudante';
+    }
+
+    private function accesoDenegado()
+    {
+        return redirect()->to('/personas')
+            ->with('error', 'No tiene permisos para realizar esta acción.');
+    }
+
+    // Comprueba si una persona tiene el rol Alumna.
+    private function esAlumna(int $idPersona): bool
+    {
+        $rolAlumna = $this->rolModel
+            ->where('nombre_rol', 'Alumna')
+            ->first();
+
+        if (!$rolAlumna) {
+            return false;
+        }
+
+        return $this->personaRolModel
+            ->where('id_persona', $idPersona)
+            ->where('id_rol', $rolAlumna['id_rol'])
+            ->first() !== null;
+    }
+
+    // Obtiene el ID del rol Alumna.
+    private function obtenerIdRolAlumna()
+    {
+        $rol = $this->rolModel
+            ->where('nombre_rol', 'Alumna')
+            ->first();
+
+        return $rol['id_rol'] ?? null;
+    }
+
+    // ==========================================
     // LISTAR PERSONAS
     // ==========================================
 
@@ -72,8 +119,20 @@ class Personas extends BaseController
 
     public function nueva()
     {
+        if ($this->esAyudante()) {
+
+            // El Ayudante solamente puede registrar alumnas.
+            $roles = $this->rolModel
+                ->where('nombre_rol', 'Alumna')
+                ->findAll();
+
+        } else {
+
+            $roles = $this->rolModel->findAll();
+        }
+
         return view('personas/nueva', [
-            'roles' => $this->rolModel->findAll(),
+            'roles' => $roles,
             'cursos' => $this->cursoModel->findAll()
         ]);
     }
@@ -86,13 +145,40 @@ class Personas extends BaseController
     {
         $tipoPersona = $this->request->getPost('tipo_persona');
 
+        // El Ayudante solamente puede registrar personas físicas.
+        if ($this->esAyudante()) {
+
+            if ($tipoPersona !== 'Fisica') {
+                return $this->accesoDenegado();
+            }
+
+            // No se aceptan roles enviados desde el formulario.
+            // Se asignará exclusivamente el rol Alumna.
+            $idRolAlumna = $this->obtenerIdRolAlumna();
+
+            if (!$idRolAlumna) {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'No se encontró el rol Alumna.');
+            }
+
+            $roles = [$idRolAlumna];
+
+        } else {
+
+            if (!$this->esAdministrador()) {
+                return $this->accesoDenegado();
+            }
+
+            $roles = $this->request->getPost('roles') ?? [];
+        }
+
         if (!in_array($tipoPersona, ['Fisica', 'Juridica'], true)) {
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Seleccione un tipo de persona válido.');
         }
 
-        // Datos comunes y específicos
         $datos = [
             'tipo_persona' => $tipoPersona,
             'cedula'       => null,
@@ -142,9 +228,7 @@ class Personas extends BaseController
                 ->with('error', 'No se pudo registrar la persona.');
         }
 
-        // Guardar roles
-        $roles = $this->request->getPost('roles') ?? [];
-
+        // Guardar roles.
         foreach ($roles as $idRol) {
 
             $rol = $this->rolModel->find($idRol);
@@ -153,7 +237,6 @@ class Personas extends BaseController
                 continue;
             }
 
-            // Las personas jurídicas no pueden ser alumnas
             if (
                 $tipoPersona === 'Juridica' &&
                 strtolower($rol['nombre_rol']) === 'alumna'
@@ -166,7 +249,7 @@ class Personas extends BaseController
                 'id_rol' => $idRol
             ]);
 
-            // Inscripción solamente para alumnas
+            // Crear inscripción solamente para alumnas.
             if (
                 $tipoPersona === 'Fisica' &&
                 strtolower($rol['nombre_rol']) === 'alumna'
@@ -198,7 +281,17 @@ class Personas extends BaseController
         $persona = $this->personaModel->find($id);
 
         if (!$persona) {
-            return redirect()->to('/personas');
+            return redirect()->to('/personas')
+                ->with('error', 'La persona solicitada no existe.');
+        }
+
+        // El Ayudante solamente puede editar alumnas.
+        if ($this->esAyudante() && !$this->esAlumna((int) $id)) {
+            return $this->accesoDenegado();
+        }
+
+        if (!$this->esAdministrador() && !$this->esAyudante()) {
+            return $this->accesoDenegado();
         }
 
         $rolesPersona = $this->personaRolModel
@@ -209,9 +302,20 @@ class Personas extends BaseController
             ->where('id_persona', $id)
             ->first();
 
+        if ($this->esAyudante()) {
+
+            $roles = $this->rolModel
+                ->where('nombre_rol', 'Alumna')
+                ->findAll();
+
+        } else {
+
+            $roles = $this->rolModel->findAll();
+        }
+
         return view('personas/editar', [
             'persona' => $persona,
-            'roles' => $this->rolModel->findAll(),
+            'roles' => $roles,
             'rolesPersona' => $rolesPersona,
             'cursos' => $this->cursoModel->findAll(),
             'inscripcion' => $inscripcion
@@ -227,10 +331,25 @@ class Personas extends BaseController
         $persona = $this->personaModel->find($id);
 
         if (!$persona) {
-            return redirect()->to('/personas');
+            return redirect()->to('/personas')
+                ->with('error', 'La persona solicitada no existe.');
+        }
+
+        // El Ayudante no puede modificar clientes ni proveedores.
+        if ($this->esAyudante() && !$this->esAlumna((int) $id)) {
+            return $this->accesoDenegado();
+        }
+
+        if (!$this->esAdministrador() && !$this->esAyudante()) {
+            return $this->accesoDenegado();
         }
 
         $tipoPersona = $this->request->getPost('tipo_persona');
+
+        // El Ayudante no puede cambiar una alumna a persona jurídica.
+        if ($this->esAyudante() && $tipoPersona !== 'Fisica') {
+            return $this->accesoDenegado();
+        }
 
         if (!in_array($tipoPersona, ['Fisica', 'Juridica'], true)) {
             return redirect()->back()
@@ -279,7 +398,53 @@ class Personas extends BaseController
 
         $this->personaModel->update($id, $datos);
 
-        // Actualizar roles
+        // ======================================
+        // ACTUALIZACIÓN PARA AYUDANTE
+        // ======================================
+
+        if ($this->esAyudante()) {
+
+            // No se modifican los roles de la alumna.
+            // Solamente se actualizan sus datos e inscripción.
+
+            $inscripcion = $this->inscripcionModel
+                ->where('id_persona', $id)
+                ->first();
+
+            $idCurso = $this->request->getPost('id_curso');
+            $fecha = $this->request->getPost('fecha_inscripcion');
+            $estado = $this->request->getPost('estado_inscripcion');
+
+            if (!empty($idCurso) && !empty($fecha)) {
+
+                $datosInscripcion = [
+                    'id_persona' => $id,
+                    'id_curso' => $idCurso,
+                    'fecha_inscripcion' => $fecha,
+                    'estado' => $estado ?: 'Activa'
+                ];
+
+                if ($inscripcion) {
+
+                    $this->inscripcionModel->update(
+                        $inscripcion['id_inscripcion'],
+                        $datosInscripcion
+                    );
+
+                } else {
+
+                    $this->inscripcionModel->insert($datosInscripcion);
+                }
+            }
+
+            return redirect()->to('/personas')
+                ->with('mensaje', 'Alumna actualizada correctamente.');
+        }
+
+        // ======================================
+        // ACTUALIZACIÓN PARA ADMINISTRADOR
+        // ======================================
+
         $this->personaRolModel
             ->where('id_persona', $id)
             ->delete();
@@ -310,7 +475,7 @@ class Personas extends BaseController
             ]);
         }
 
-        // Gestionar inscripción
+        // Gestionar inscripción.
         $inscripcion = $this->inscripcionModel
             ->where('id_persona', $id)
             ->first();
@@ -324,15 +489,20 @@ class Personas extends BaseController
                 'estado' => $this->request->getPost('estado_inscripcion')
             ];
 
-            if (!empty($datosInscripcion['id_curso']) &&
-                !empty($datosInscripcion['fecha_inscripcion'])) {
+            if (
+                !empty($datosInscripcion['id_curso']) &&
+                !empty($datosInscripcion['fecha_inscripcion'])
+            ) {
 
                 if ($inscripcion) {
+
                     $this->inscripcionModel->update(
                         $inscripcion['id_inscripcion'],
                         $datosInscripcion
                     );
+
                 } else {
+
                     $this->inscripcionModel->insert($datosInscripcion);
                 }
             }
@@ -356,12 +526,25 @@ class Personas extends BaseController
 
     public function eliminar($id)
     {
+        // Solamente el Administrador puede eliminar personas.
+        if (!$this->esAdministrador()) {
+            return $this->accesoDenegado();
+        }
+
+        $persona = $this->personaModel->find($id);
+
+        if (!$persona) {
+            return redirect()->to('/personas')
+                ->with('error', 'La persona solicitada no existe.');
+        }
+
         $this->personaRolModel
             ->where('id_persona', $id)
             ->delete();
 
         $this->personaModel->delete($id);
 
-        return redirect()->to('/personas');
+        return redirect()->to('/personas')
+            ->with('mensaje', 'Persona eliminada correctamente.');
     }
 }

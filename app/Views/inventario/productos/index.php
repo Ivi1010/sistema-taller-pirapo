@@ -1,671 +1,390 @@
+<?php
+$productos = $productos ?? [];
+$categorias = $categorias ?? [];
+$marcas = $marcas ?? [];
+$colores = $colores ?? [];
+$unidades = $unidades ?? [];
+
+$buscar = (string) ($buscar ?? '');
+
+$seleccion = [
+    'categoria' => (string) ($categoriaSeleccionada ?? ''),
+    'marca'     => (string) ($marcaSeleccionada ?? ''),
+    'color'     => (string) ($colorSeleccionado ?? ''),
+    'stock'     => (string) ($stockSeleccionado ?? ''),
+    'unidad'    => (string) ($unidadSeleccionada ?? ''),
+];
+
+$parametros = array_merge(['buscar' => $buscar], $seleccion);
+
+// Construye la URL del listado cambiando solo los filtros indicados.
+$urlFiltro = function (array $cambios) use ($parametros) {
+    $p = array_merge($parametros, $cambios);
+    $p = array_filter($p, function ($v) {
+        return $v !== null && $v !== '';
+    });
+    $consulta = http_build_query($p);
+
+    return base_url('inventario/productos') . ($consulta !== '' ? '?' . $consulta : '');
+};
+
+$hayFiltros = $buscar !== '' || implode('', $seleccion) !== '';
+$masFiltrosAbierto = $seleccion['marca'] !== '' || $seleccion['color'] !== '' || $seleccion['unidad'] !== '';
+
+$estadosPildora = [
+    ''          => 'Todos',
+    'disponible' => 'Disponible',
+    'bajo'      => 'Stock bajo',
+    'sin_stock' => 'Sin stock',
+];
+
+// Formatea el stock; si la unidad es cm, agrega la equivalencia en metros.
+$formatearStock = function ($valor, $abreviatura) {
+    $v = (float) $valor;
+    $texto = ($v == floor($v))
+        ? number_format($v, 0, ',', '.')
+        : number_format($v, 2, ',', '.');
+
+    $extra = '';
+
+    if (strtolower((string) $abreviatura) === 'cm' && abs($v) >= 100) {
+        $m = $v / 100;
+        $extra = number_format($m, ($m == floor($m)) ? 0 : 2, ',', '.') . ' m';
+    }
+
+    return [$texto, $extra];
+};
+
+// Factor de conversión sin ceros innecesarios (100, 0,01, 2,5).
+$factor = function ($valor) {
+    $texto = rtrim(rtrim(number_format((float) $valor, 4, ',', '.'), '0'), ',');
+
+    return $texto === '' ? '0' : $texto;
+};
+
+$conBajo = 0;
+$sinStock = 0;
+
+foreach ($productos as $fila) {
+    if (!empty($fila['es_historico'])) {
+        continue;
+    }
+
+    if (($fila['estado_stock'] ?? '') === 'Stock bajo') {
+        $conBajo++;
+    } elseif (($fila['estado_stock'] ?? '') === 'Sin stock') {
+        $sinStock++;
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= esc($titulo ?? 'Inventario de productos') ?></title>
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title><?= esc($titulo) ?></title>
-
-    <style>
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 30px;
-            font-family: Arial, sans-serif;
-            background: #f4f6f8;
-            color: #333;
-        }
-
-        .contenedor {
-            max-width: 1250px;
-            margin: auto;
-        }
-
-        .encabezado {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-
-        .encabezado h1 {
-            margin: 0;
-            font-size: 28px;
-        }
-
-        .botones {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .boton {
-            display: inline-block;
-            padding: 11px 16px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .boton-principal {
-            background: #2563eb;
-            color: white;
-        }
-
-        .boton-secundario {
-            background: #e5e7eb;
-            color: #333;
-        }
-
-        .busqueda {
-            background: white;
-            padding: 18px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            border: 1px solid #ddd;
-        }
-
-        .form-busqueda {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .campo-busqueda {
-            flex: 1;
-            min-width: 250px;
-            padding: 11px 13px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            font-size: 14px;
-        }
-
-        .boton-buscar {
-            padding: 11px 18px;
-            border: none;
-            border-radius: 6px;
-            background: #374151;
-            color: white;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        .boton-limpiar {
-            display: inline-flex;
-            align-items: center;
-            padding: 11px 15px;
-            border-radius: 6px;
-            background: #e5e7eb;
-            color: #333;
-            text-decoration: none;
-            font-size: 14px;
-        }
-
-        .filtros {
-            display: flex;
-            gap: 8px;
-            overflow-x: auto;
-            padding-bottom: 5px;
-            margin-bottom: 20px;
-        }
-
-        .filtro {
-            flex-shrink: 0;
-            padding: 9px 16px;
-            border: 1px solid #d1d5db;
-            border-radius: 20px;
-            background: white;
-            color: #374151;
-            text-decoration: none;
-            font-size: 14px;
-        }
-
-        .filtro:hover {
-            background: #f3f4f6;
-        }
-
-        .filtro.activo {
-            background: #2563eb;
-            color: white;
-            border-color: #2563eb;
-        }
-
-        .mensaje {
-            padding: 12px 15px;
-            border-radius: 6px;
-            margin-bottom: 15px;
-        }
-
-        .mensaje-exito {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .mensaje-error {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .tabla-contenedor {
-            background: white;
-            border-radius: 8px;
-            overflow-x: auto;
-            border: 1px solid #ddd;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 950px;
-        }
-
-        th {
-            background: #f8fafc;
-            padding: 14px;
-            text-align: left;
-            font-size: 13px;
-            border-bottom: 1px solid #ddd;
-            white-space: nowrap;
-        }
-
-        td {
-            padding: 14px;
-            border-bottom: 1px solid #eee;
-            font-size: 14px;
-            vertical-align: middle;
-        }
-
-        tr:last-child td {
-            border-bottom: none;
-        }
-
-        tr:hover {
-            background: #fafafa;
-        }
-
-        .nombre-producto {
-            font-weight: bold;
-            color: #111827;
-        }
-
-        .stock {
-            font-weight: bold;
-        }
-
-        .estado {
-            display: inline-block;
-            padding: 5px 9px;
-            border-radius: 15px;
-            font-size: 12px;
-            font-weight: bold;
-            white-space: nowrap;
-        }
-
-        .estado-disponible {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .estado-bajo {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .estado-sin-stock {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .acciones {
-            display: flex;
-            gap: 6px;
-        }
-
-        .accion {
-            padding: 7px 10px;
-            border-radius: 5px;
-            text-decoration: none;
-            font-size: 12px;
-            border: 1px solid #ddd;
-            color: #374151;
-            background: white;
-        }
-
-        .accion:hover {
-            background: #f3f4f6;
-        }
-
-        .sin-resultados {
-            text-align: center;
-            padding: 40px 20px;
-            color: #6b7280;
-        }
-
-        .contador {
-            margin-bottom: 10px;
-            color: #6b7280;
-            font-size: 14px;
-        }
-
-        @media (max-width: 700px) {
-
-            body {
-                padding: 15px;
-            }
-
-            .encabezado {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-
-            .encabezado h1 {
-                font-size: 24px;
-            }
-
-            .botones {
-                width: 100%;
-            }
-
-            .boton {
-                text-align: center;
-            }
-
-        }
-
-    </style>
-
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
 <body>
 
-<div class="contenedor">
+<?= view('layouts/_barra_superior') ?>
+<?= view('layouts/_menu') ?>
 
-    <!-- ENCABEZADO -->
+<div class="contenedor inv-pagina">
 
-    <div class="encabezado">
-
-        <h1>Productos</h1>
-
-        <div class="botones">
-
-            <a
-                href="<?= base_url('inventario/productos/crear') ?>"
-                class="boton boton-principal"
-            >
-                + Agregar producto
-            </a>
-
-            <a
-                href="<?= base_url('inventario/categorias') ?>"
-                class="boton boton-secundario"
-            >
-                Categorías
-            </a>
-            <a href="<?= base_url('inventario') ?>">Volver</a>
-
+    <div class="inv-encabezado">
+        <div>
+            <span class="inv-etiqueta">INVENTARIO</span>
+            <h1>Productos</h1>
+            <p class="inv-subtitulo-pagina">Existencias por variante, con sus presentaciones y precios.</p>
         </div>
 
+        <div class="inv-acciones-cab">
+            <a href="<?= base_url('inventario/productos/crear') ?>" class="inv-btn inv-btn-primario">
+                <i class="bi bi-plus-circle"></i> Agregar producto
+            </a>
+            <a href="<?= base_url('inventario/categorias') ?>" class="inv-btn">
+                <i class="bi bi-tags"></i> Categorías
+            </a>
+            <a href="<?= base_url('inventario') ?>" class="inv-btn">
+                <i class="bi bi-arrow-left"></i> Volver
+            </a>
+        </div>
     </div>
 
-
-    <!-- MENSAJES -->
-
     <?php if (session()->getFlashdata('success')): ?>
-
-        <div class="mensaje mensaje-exito">
-            <?= esc(session()->getFlashdata('success')) ?>
-        </div>
-
+        <div class="inv-mensaje inv-mensaje-ok"><?= esc(session()->getFlashdata('success')) ?></div>
     <?php endif; ?>
-
 
     <?php if (session()->getFlashdata('error')): ?>
-
-        <div class="mensaje mensaje-error">
-            <?= esc(session()->getFlashdata('error')) ?>
-        </div>
-
+        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
     <?php endif; ?>
 
+    <!-- BÚSQUEDA Y FILTROS -->
+    <section class="inv-card">
 
-    <!-- BUSCADOR -->
+        <form method="get" action="<?= base_url('inventario/productos') ?>">
 
-    <div class="busqueda">
+            <input type="hidden" name="categoria" value="<?= esc($seleccion['categoria']) ?>">
+            <input type="hidden" name="stock" value="<?= esc($seleccion['stock']) ?>">
 
-        <form
-            method="get"
-            action="<?= base_url('inventario/productos') ?>"
-            class="form-busqueda"
-        >
+            <div class="inv-buscador">
+                <input type="text"
+                       name="buscar"
+                       value="<?= esc($buscar) ?>"
+                       placeholder="Buscar por producto, código, marca, color o presentación...">
 
-            <input
-                type="text"
-                name="buscar"
-                class="campo-busqueda"
-                placeholder="Buscar producto o categoría..."
-                value="<?= esc($buscar ?? '') ?>"
-            >
+                <button type="submit" class="inv-btn inv-btn-primario">
+                    <i class="bi bi-search"></i> Buscar
+                </button>
 
-            <?php if (!empty($categoriaSeleccionada)): ?>
+                <?php if ($hayFiltros): ?>
+                    <a href="<?= base_url('inventario/productos') ?>" class="inv-btn">
+                        <i class="bi bi-x-circle"></i> Limpiar
+                    </a>
+                <?php endif; ?>
+            </div>
 
-                <input
-                    type="hidden"
-                    name="categoria"
-                    value="<?= esc($categoriaSeleccionada) ?>"
-                >
+            <details class="inv-mas-filtros" <?= $masFiltrosAbierto ? 'open' : '' ?>>
+                <summary>Más filtros (marca, color, unidad)</summary>
 
-            <?php endif; ?>
+                <div class="inv-grid">
+                    <div class="inv-campo">
+                        <label for="marca">Marca</label>
+                        <select name="marca" id="marca" onchange="this.form.submit()">
+                            <option value="">Todas</option>
+                            <?php foreach ($marcas as $m): ?>
+                                <option value="<?= esc($m['id_marca']) ?>"
+                                    <?= $seleccion['marca'] === (string) $m['id_marca'] ? 'selected' : '' ?>>
+                                    <?= esc($m['nombre_marca']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
 
-            <button
-                type="submit"
-                class="boton-buscar"
-            >
-                Buscar
-            </button>
+                    <div class="inv-campo">
+                        <label for="color">Color</label>
+                        <select name="color" id="color" onchange="this.form.submit()">
+                            <option value="">Todos</option>
+                            <?php foreach ($colores as $c): ?>
+                                <option value="<?= esc($c['id_color']) ?>"
+                                    <?= $seleccion['color'] === (string) $c['id_color'] ? 'selected' : '' ?>>
+                                    <?= esc($c['nombre_color']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
 
-            <?php if (
-                !empty($buscar) ||
-                !empty($categoriaSeleccionada)
-            ): ?>
-
-                <a
-                    href="<?= base_url('inventario/productos') ?>"
-                    class="boton-limpiar"
-                >
-                    Limpiar
-                </a>
-
-            <?php endif; ?>
+                    <div class="inv-campo">
+                        <label for="unidad">Unidad de control</label>
+                        <select name="unidad" id="unidad" onchange="this.form.submit()">
+                            <option value="">Todas</option>
+                            <?php foreach ($unidades as $u): ?>
+                                <option value="<?= esc($u['id_unidad']) ?>"
+                                    <?= $seleccion['unidad'] === (string) $u['id_unidad'] ? 'selected' : '' ?>>
+                                    <?= esc($u['nombre_unidad']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+            </details>
 
         </form>
 
+        <!-- Píldoras: categoría -->
+        <div class="inv-filtro-grupo">
+            <span class="inv-filtro-titulo">Categoría</span>
+
+            <div class="inv-pildoras">
+                <a href="<?= $urlFiltro(['categoria' => '']) ?>"
+                   class="inv-pildora <?= $seleccion['categoria'] === '' ? 'activa' : '' ?>">
+                    Todas
+                </a>
+
+                <?php foreach ($categorias as $cat): ?>
+                    <a href="<?= $urlFiltro(['categoria' => $cat['id_categoria']]) ?>"
+                       class="inv-pildora <?= $seleccion['categoria'] === (string) $cat['id_categoria'] ? 'activa' : '' ?>">
+                        <?= esc($cat['nombre_categoria']) ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <!-- Píldoras: estado del stock -->
+        <div class="inv-filtro-grupo">
+            <span class="inv-filtro-titulo">Estado del stock</span>
+
+            <div class="inv-pildoras">
+                <?php foreach ($estadosPildora as $clave => $etiqueta): ?>
+                    <a href="<?= $urlFiltro(['stock' => $clave]) ?>"
+                       class="inv-pildora <?= $seleccion['stock'] === (string) $clave ? 'activa' : '' ?>">
+                        <?php if ($clave !== ''): ?>
+                            <span class="inv-punto inv-punto-<?= esc($clave) ?>"></span>
+                        <?php endif; ?>
+                        <?= esc($etiqueta) ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- RESUMEN -->
+    <div class="inv-resumen-linea">
+        <strong><?= count($productos) ?></strong>
+        <?= count($productos) === 1 ? 'registro' : 'registros' ?>
+        <?php if ($conBajo > 0): ?>
+            · <span style="color:#956000;"><?= $conBajo ?> con stock bajo</span>
+        <?php endif; ?>
+        <?php if ($sinStock > 0): ?>
+            · <span style="color:#a52d3c;"><?= $sinStock ?> sin stock</span>
+        <?php endif; ?>
     </div>
-
-
-    <!-- FILTROS -->
-
-    <div class="filtros">
-
-        <a
-            href="<?= base_url('inventario/productos') ?>"
-            class="filtro <?= empty($categoriaSeleccionada) ? 'activo' : '' ?>"
-        >
-            Todos
-        </a>
-
-
-        <?php foreach ($categorias as $categoria): ?>
-
-            <a
-                href="<?= base_url(
-                    'inventario/productos?categoria='
-                    . $categoria['id_categoria']
-                ) ?>"
-                class="filtro <?= (
-                    (string) $categoriaSeleccionada ===
-                    (string) $categoria['id_categoria']
-                ) ? 'activo' : '' ?>"
-            >
-                <?= esc($categoria['nombre_categoria']) ?>
-            </a>
-
-        <?php endforeach; ?>
-
-    </div>
-
-
-    <!-- CONTADOR -->
-
-    <div class="contador">
-
-        <?= count($productos) ?>
-
-        <?= count($productos) === 1
-            ? 'producto encontrado'
-            : 'productos encontrados'
-        ?>
-
-    </div>
-
 
     <!-- TABLA -->
+    <?php if (!empty($productos)): ?>
 
-    <div class="tabla-contenedor">
-
-        <?php if (!empty($productos)): ?>
-
-            <table>
+        <div class="inv-tabla-wrap">
+            <table class="inv-tabla">
 
                 <thead>
-
                     <tr>
-
                         <th>Producto</th>
-                        <th>Categoría</th>
-                        <th>Unidad</th>
-                        <th>Stock disponible</th>
-                        <th>Presentaciones</th>
-                        <th>Acciones</th>
-
+                        <th>Variante</th>
+                        <th>Presentaciones y precios</th>
+                        <th class="num">Stock</th>
+                        <th>Estado</th>
+                        <th class="centro">Acciones</th>
                     </tr>
-
                 </thead>
 
                 <tbody>
-
-                <?php foreach ($productos as $producto): ?>
+                <?php foreach ($productos as $fila): ?>
 
                     <?php
+                        $esHistorico = !empty($fila['es_historico']);
+                        $abreviatura = $fila['abreviatura'] ?: '';
+                        [$stockTexto, $stockExtra] = $formatearStock($fila['stock'] ?? 0, $abreviatura);
 
-                    $stock = (float) $producto['stock_actual'];
+                        $claseEstado = match ($fila['estado_stock'] ?? '') {
+                            'Disponible' => 'inv-estado-disponible',
+                            'Stock bajo' => 'inv-estado-bajo',
+                            default      => 'inv-estado-agotado',
+                        };
 
-                    if ($stock == floor($stock)) {
-
-                        $stockFormateado = number_format(
-                            $stock,
-                            0,
-                            ',',
-                            '.'
-                        );
-
-                    } else {
-
-                        $stockFormateado = number_format(
-                            $stock,
-                            2,
-                            ',',
-                            '.'
-                        );
-
-                    }
-
+                        $detalleVariante = array_filter([
+                            $fila['nombre_marca'] ?? '',
+                            $fila['nombre_color'] ?? '',
+                        ]);
                     ?>
 
-                    <tr>
+                    <tr class="<?= $esHistorico ? 'fila-historica' : '' ?>">
 
                         <td>
-
-                            <span class="nombre-producto">
-                                <?= esc(
-                                    $producto['nombre_producto']
-                                ) ?>
-                            </span>
-
+                            <a class="inv-prod-nombre"
+                               href="<?= site_url('inventario/productos/ver/' . $fila['id_producto']) ?>">
+                                <?= esc($fila['nombre_producto']) ?>
+                            </a>
+                            <span class="inv-prod-sub"><?= esc($fila['nombre_categoria']) ?></span>
                         </td>
 
                         <td>
-                            <?= esc(
-                                $producto['nombre_categoria']
-                            ) ?>
-                        </td>
-
-                        <td>
-                            <?= esc(
-                                $producto['unidad_medida']
-                            ) ?>
-                        </td>
-
-                        <td>
-
-                            <span class="stock">
-
-                                <?= $stockFormateado ?>
-
-                                <?= esc(
-                                    $producto['unidad_medida']
-                                ) ?>
-
-                            </span>
-
-                        </td>
-
-<td>
-
-    <?php if (!empty($producto['presentaciones'])): ?>
-
-        <?php foreach ($producto['presentaciones'] as $presentacion): ?>
-
-            <div style="margin-bottom: 5px;">
-
-                <strong>
-                    <?= esc($presentacion['nombre_presentacion']) ?>
-                </strong>
-
-                —
-                
-                ₲<?= number_format(
-                    (float) $presentacion['precio_venta'],
-                    0,
-                    ',',
-                    '.'
-                ) ?>
-
-            </div>
-
-        <?php endforeach; ?>
-
-    <?php else: ?>
-
-        <span style="color:#6b7280;">
-            Sin presentación
-        </span>
-
-    <?php endif; ?>
-
-</td>
-
-                            <?php if (
-                                $producto['estado_stock'] ===
-                                'Disponible'
-                            ): ?>
-
-                                <span
-                                    class="estado estado-disponible"
-                                >
-                                    Disponible
-                                </span>
-
-                            <?php elseif (
-                                $producto['estado_stock'] ===
-                                'Stock bajo'
-                            ): ?>
-
-                                <span
-                                    class="estado estado-bajo"
-                                >
-                                    Stock bajo
-                                </span>
-
+                            <?php if ($esHistorico): ?>
+                                <span class="inv-prod-sub">Movimientos anteriores sin variante</span>
                             <?php else: ?>
+                                <?= !empty($detalleVariante)
+                                    ? esc(implode(' · ', $detalleVariante))
+                                    : '<span class="inv-prod-sub">Variante única</span>' ?>
 
-                                <span
-                                    class="estado estado-sin-stock"
-                                >
-                                    Sin stock
-                                </span>
+                                <?php if (!empty($fila['codigo_variante'])): ?>
+                                    <span class="inv-codigo"><?= esc($fila['codigo_variante']) ?></span>
+                                <?php endif; ?>
 
+                                <?php if (!empty($fila['descripcion_variante'])): ?>
+                                    <span class="inv-prod-sub"><?= esc($fila['descripcion_variante']) ?></span>
+                                <?php endif; ?>
                             <?php endif; ?>
-
                         </td>
 
                         <td>
+                            <?php if (!empty($fila['presentaciones'])): ?>
+                                <div class="inv-chips">
+                                    <?php foreach ($fila['presentaciones'] as $p): ?>
+                                        <span class="inv-chip"
+                                              title="Equivale a <?= esc($factor($p['factor_conversion'])) ?> <?= esc($abreviatura) ?>">
+                                            <strong><?= esc($p['nombre_presentacion']) ?></strong>
+                                            ₲<?= number_format((float) $p['precio_venta'], 0, ',', '.') ?>
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php else: ?>
+                                <span class="inv-prod-sub">Sin presentaciones</span>
+                            <?php endif; ?>
+                        </td>
 
-                            <div class="acciones">
+                        <td class="num">
+                            <span class="inv-stock">
+                                <?= esc($stockTexto) ?> <?= esc($abreviatura) ?>
+                            </span>
+                            <?php if ($stockExtra !== ''): ?>
+                                <span class="inv-stock-extra">= <?= esc($stockExtra) ?></span>
+                            <?php endif; ?>
+                        </td>
 
-<a
-    href="<?= site_url(
-        'inventario/productos/ver/' .
-        $producto['id_producto']
-    ) ?>"
-    class="accion"
->
-    Ver
-</a>
+                        <td>
+                            <?php if ($esHistorico): ?>
+                                <span class="inv-estado inv-estado-historico">Histórico</span>
+                            <?php else: ?>
+                                <span class="inv-estado <?= $claseEstado ?>">
+                                    <?= esc($fila['estado_stock']) ?>
+                                </span>
+                            <?php endif; ?>
+                        </td>
 
-<a
-    href="<?= site_url(
-        'inventario/productos/editar/' .
-        $producto['id_producto']
-    ) ?>"
-    class="accion"
->
-    Editar
-</a>
-
+                        <td class="centro">
+                            <div class="inv-acciones-fila">
+                                <a class="inv-icono-link"
+                                   href="<?= site_url('inventario/productos/ver/' . $fila['id_producto']) ?>"
+                                   title="Ver detalle">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a class="inv-icono-link"
+                                   href="<?= site_url('inventario/productos/editar/' . $fila['id_producto']) ?>"
+                                   title="Editar producto">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
                             </div>
-
                         </td>
 
                     </tr>
 
                 <?php endforeach; ?>
-
                 </tbody>
 
             </table>
+        </div>
 
-        <?php else: ?>
+    <?php else: ?>
 
-            <div class="sin-resultados">
+        <div class="inv-sin-resultados">
+            <i class="bi bi-box-seam"></i>
+            <h3>No se encontraron productos</h3>
+            <p>No hay registros que coincidan con la búsqueda o los filtros elegidos.</p>
 
-                <p>
-                    No se encontraron productos.
-                </p>
+            <a href="<?= base_url('inventario/productos') ?>" class="inv-btn">Ver todos los productos</a>
+            <a href="<?= base_url('inventario/productos/crear') ?>" class="inv-btn inv-btn-primario">
+                <i class="bi bi-plus-circle"></i> Agregar producto
+            </a>
+        </div>
 
-                <?php if (
-                    !empty($buscar) ||
-                    !empty($categoriaSeleccionada)
-                ): ?>
-
-                    <a
-                        href="<?= base_url('inventario/productos') ?>"
-                        class="boton boton-secundario"
-                    >
-                        Ver todos los productos
-                    </a>
-
-                <?php endif; ?>
-
-            </div>
-
-        <?php endif; ?>
-
-    </div>
+    <?php endif; ?>
 
 </div>
 
 </body>
-
 </html>

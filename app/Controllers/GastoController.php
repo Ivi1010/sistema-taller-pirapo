@@ -8,7 +8,7 @@ class GastoController extends BaseController
     {
         $db = \Config\Database::connect();
 
-        // Aportes municipales con sus gastos y saldos.
+        // Obtener aportes municipales con sus gastos y saldos.
         $aportes = $db->table('aporte_municipal a')
             ->select("
                 a.id_aporte,
@@ -23,7 +23,7 @@ class GastoController extends BaseController
             ->get()
             ->getResultArray();
 
-        // Historial general de gastos, indicando su aporte.
+        // Obtener historial general de gastos.
         $gastos = $db->table('gasto g')
             ->select('g.*, a.fecha_aporte, a.monto AS monto_aporte')
             ->join('aporte_municipal a', 'a.id_aporte = g.id_aporte')
@@ -54,11 +54,12 @@ class GastoController extends BaseController
         return view('finanzas/gastos/index', $data);
     }
 
+
     public function crear()
     {
         $db = \Config\Database::connect();
 
-        // Obtener aportes que todavía tienen dinero disponible.
+        // Obtener aportes que todavía tienen saldo disponible.
         $aportes = $db->table('aporte_municipal a')
             ->select("
                 a.id_aporte,
@@ -78,6 +79,7 @@ class GastoController extends BaseController
             'aportes' => $aportes
         ]);
     }
+
 
     public function guardar()
     {
@@ -100,8 +102,9 @@ class GastoController extends BaseController
         // Validar la fecha.
         $fechaValida = false;
 
-        if ($fecha) {
+        if (is_string($fecha)) {
             $fechaObjeto = \DateTime::createFromFormat('!Y-m-d', $fecha);
+
             $fechaValida = $fechaObjeto &&
                 $fechaObjeto->format('Y-m-d') === $fecha;
         }
@@ -123,65 +126,91 @@ class GastoController extends BaseController
 
         $db = \Config\Database::connect();
 
-        // Iniciar transacción para verificar el saldo antes de guardar.
-        $db->transBegin();
+        try {
 
-        // Bloquear el aporte durante la operación.
-        $aporte = $db->query(
-            'SELECT * FROM aporte_municipal WHERE id_aporte = ? FOR UPDATE',
-            [(int) $idAporte]
-        )->getRowArray();
+            // Iniciar transacción.
+            $db->transBegin();
 
-        if (!$aporte) {
+            // Bloquear el aporte durante la operación.
+            $aporte = $db->query(
+                'SELECT * FROM aporte_municipal WHERE id_aporte = ? FOR UPDATE',
+                [(int) $idAporte]
+            )->getRowArray();
+
+            if (!$aporte) {
+                $db->transRollback();
+
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'El aporte municipal seleccionado no existe.');
+            }
+
+            // Calcular el total gastado del aporte.
+            $resultado = $db->table('gasto')
+                ->selectSum('monto', 'total_gastado')
+                ->where('id_aporte', (int) $idAporte)
+                ->get()
+                ->getRowArray();
+
+            $totalGastado = (float) ($resultado['total_gastado'] ?? 0);
+
+            $saldoDisponible = (float) $aporte['monto'] - $totalGastado;
+
+            // Verificar que exista saldo disponible.
+            if ($saldoDisponible <= 0) {
+                $db->transRollback();
+
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'El aporte seleccionado ya no tiene saldo disponible.');
+            }
+
+            // Impedir que el gasto supere el saldo.
+            if ($monto > $saldoDisponible) {
+                $db->transRollback();
+
+                return redirect()->back()
+                    ->withInput()
+                    ->with(
+                        'error',
+                        'El gasto supera el saldo disponible de G. ' .
+                        number_format(max(0, $saldoDisponible), 0, ',', '.') . '.'
+                    );
+            }
+
+            // Registrar el gasto.
+            $insertado = $db->table('gasto')->insert([
+                'id_aporte' => (int) $idAporte,
+                'fecha_gasto' => $fecha,
+                'descripcion' => $descripcion !== '' ? $descripcion : null,
+                'monto' => $monto
+            ]);
+
+            // Verificar la inserción.
+            if (!$insertado || $db->transStatus() === false) {
+                $db->transRollback();
+
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'No se pudo registrar el gasto.');
+            }
+
+            // Confirmar la transacción.
+            $db->transCommit();
+
+            return redirect()->to(base_url('finanzas/gastos'))
+                ->with('mensaje', 'El gasto se registró correctamente.');
+
+        } catch (\Throwable $e) {
+
+            // Revertir la operación ante cualquier excepción.
             $db->transRollback();
+
+            log_message('error', 'Error al registrar gasto: ' . $e->getMessage());
 
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'El aporte municipal seleccionado no existe.');
+                ->with('error', 'Ocurrió un error al registrar el gasto. Intentá nuevamente.');
         }
-
-        // Calcular cuánto se gastó de este aporte.
-        $resultado = $db->table('gasto')
-            ->selectSum('monto', 'total_gastado')
-            ->where('id_aporte', (int) $idAporte)
-            ->get()
-            ->getRowArray();
-
-        $totalGastado = (float) ($resultado['total_gastado'] ?? 0);
-        $saldoDisponible = (float) $aporte['monto'] - $totalGastado;
-
-        // Impedir que el gasto supere el saldo disponible.
-        if ($monto > $saldoDisponible) {
-            $db->transRollback();
-
-            return redirect()->back()
-                ->withInput()
-                ->with(
-                    'error',
-                    'El gasto supera el saldo disponible de G. ' .
-                    number_format(max(0, $saldoDisponible), 0, ',', '.') . '.'
-                );
-        }
-
-        // Registrar el gasto asociado al aporte seleccionado.
-        $db->table('gasto')->insert([
-            'id_aporte' => (int) $idAporte,
-            'fecha_gasto' => $fecha,
-            'descripcion' => $descripcion !== '' ? $descripcion : null,
-            'monto' => $monto
-        ]);
-
-        if ($db->transStatus() === false) {
-            $db->transRollback();
-
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'No se pudo registrar el gasto.');
-        }
-
-        $db->transCommit();
-
-        return redirect()->to(base_url('finanzas/gastos'))
-            ->with('mensaje', 'El gasto se registró correctamente.');
     }
 }

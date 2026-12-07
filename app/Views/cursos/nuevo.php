@@ -13,10 +13,12 @@
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet"
     >
-
+<link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
 </head>
 
 <body>
+    <?= view('layouts/_barra_superior') ?>
+    <?= view('layouts/_menu') ?>
 
 <div class="container mt-5">
 
@@ -31,7 +33,13 @@
                     <h4 class="mb-0">
                         Registrar nuevo curso
                     </h4>
-
+        <a
+            href="<?= base_url('inicio') ?>"
+            class="btn-volver"
+        >
+            <i class="bi bi-house-door"></i>
+            Volver al inicio
+        </a>
                 </div>
 
                 <div class="card-body">

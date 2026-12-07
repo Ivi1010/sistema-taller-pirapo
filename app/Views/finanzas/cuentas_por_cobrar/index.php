@@ -1,188 +1,321 @@
+
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Cuentas por cobrar</title>
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f5f6f8;
-            padding: 30px;
-            color: #333;
-        }
+    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
 
-        .contenedor {
-            max-width: 1200px;
-            margin: auto;
-            background: white;
-            padding: 28px;
-            border-radius: 12px;
-        }
-
-        .resumen {
-            display: flex;
-            gap: 20px;
-            margin: 25px 0;
-            flex-wrap: wrap;
-        }
-
-        .tarjeta {
-            flex: 1;
-            min-width: 220px;
-            padding: 20px;
-            background: #f1f3f5;
-            border-radius: 10px;
-        }
-
-        .tarjeta h3 {
-            margin-top: 0;
-            color: #555;
-        }
-
-        .tarjeta p {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 0;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-
-        th, td {
-            padding: 12px;
-            border-bottom: 1px solid #ddd;
-            text-align: left;
-        }
-
-        th {
-            background: #f1f3f5;
-        }
-
-        .estado {
-            font-weight: bold;
-        }
-
-        .boton {
-            display: inline-block;
-            padding: 8px 12px;
-            background: #2563eb;
-            color: white;
-            text-decoration: none;
-            border-radius: 6px;
-            font-size: 13px;
-        }
-
-        .sin-datos {
-            text-align: center;
-            padding: 20px;
-        }
-    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 
-<body>
+<body class="pagina-cuentas">
+    <?= view('layouts/_barra_superior') ?>
+    <?= view('layouts/_menu') ?>
 
-<div class="contenedor">
+    <div class="contenedor-cuentas">
 
-    <h2>Cuentas por cobrar</h2>
+        <!-- ENCABEZADO -->
+        <div class="encabezado-cuentas">
 
-    <p>Consulta y control de las ventas pendientes de pago.</p>
+            <div class="titulo-cuentas">
+                <div class="icono-encabezado-cuentas">
+                    <i class="bi bi-wallet2"></i>
+                </div>
 
-    <div class="resumen">
+                <div>
+                    <span class="etiqueta-cuentas">GESTIÓN FINANCIERA</span>
+                    <h2>Cuentas por cobrar</h2>
+                    <p>Consulta y control de las ventas pendientes de pago.</p>
+                </div>
+            </div>
 
-        <div class="tarjeta">
-            <h3>Total pendiente de cobro</h3>
-            <p>
-                G. <?= number_format($totalPendiente, 0, ',', '.') ?>
-            </p>
+            <a href="<?= base_url('inicio') ?>" class="boton-cancelar-aporte">
+                <i class="bi bi-arrow-left"></i>
+                Volver al inicio
+            </a>
+
         </div>
 
-        <div class="tarjeta">
-            <h3>Cuentas con saldo pendiente</h3>
-            <p><?= esc((string) $cantidadPendientes) ?></p>
+
+        <!-- RESUMEN -->
+        <div class="resumen-cuentas">
+
+            <div class="tarjeta-cuenta tarjeta-pendiente-total">
+
+                <div class="icono-tarjeta-cuenta">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+
+                <div class="contenido-tarjeta-cuenta">
+                    <span class="etiqueta-tarjeta-cuenta">SALDO PENDIENTE</span>
+                    <h3>Total pendiente de cobro</h3>
+
+                    <p>
+                        G. <?= number_format($totalPendiente, 0, ',', '.') ?>
+                    </p>
+                </div>
+
+            </div>
+
+
+            <div class="tarjeta-cuenta tarjeta-cantidad">
+
+                <div class="icono-tarjeta-cuenta">
+                    <i class="bi bi-receipt"></i>
+                </div>
+
+                <div class="contenido-tarjeta-cuenta">
+                    <span class="etiqueta-tarjeta-cuenta">REGISTROS ACTIVOS</span>
+                    <h3>Cuentas con saldo pendiente</h3>
+
+                    <p>
+                        <?= esc((string) $cantidadPendientes) ?>
+                    </p>
+                </div>
+
+            </div>
+
         </div>
 
-    </div>
 
-    <h3>Listado de cuentas</h3>
+        <!-- LISTADO -->
+        <div class="seccion-listado-cuentas">
 
-    <div style="overflow-x: auto;">
+            <div class="encabezado-listado-cuentas">
+                <div>
+                    <span class="etiqueta-cuentas">REGISTROS</span>
+                    <h3>Listado de cuentas</h3>
+                    <p>Detalle de las ventas que tienen pagos pendientes.</p>
+                </div>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>N.º Cuenta</th>
-                    <th>Cliente</th>
-                    <th>Cédula</th>
-                    <th>Fecha de venta</th>
-                    <th>Monto total</th>
-                    <th>Saldo pendiente</th>
-                    <th>Estado</th>
-                    <th>Acción</th>
-                </tr>
-            </thead>
+                <div class="icono-listado-cuentas">
+                    <i class="bi bi-card-list"></i>
+                </div>
+            </div>
 
-            <tbody>
 
-                <?php if (!empty($cuentas)): ?>
+            <!-- BUSCADOR -->
+            <div class="buscador-contenedor">
 
-                    <?php foreach ($cuentas as $cuenta): ?>
+                <label for="buscarCuenta">
+                    <i class="bi bi-search"></i>
+                    Buscar cuenta por cobrar
+                </label>
 
+                <div class="campo-buscador-cuentas">
+                    <i class="bi bi-search"></i>
+
+                    <input
+                        type="text"
+                        id="buscarCuenta"
+                        class="buscador-cuentas"
+                        placeholder="Nombre, cédula, N.º de cuenta o venta..."
+                        autocomplete="off"
+                    >
+                </div>
+
+                <small>Podés buscar utilizando cualquiera de los datos de la cuenta.</small>
+
+            </div>
+
+
+            <!-- TABLA -->
+            <div class="tabla-contenedor">
+
+                <table class="tabla-cuentas">
+
+                    <thead>
                         <tr>
-                            <td>
-                                <?= esc($cuenta['id_cuenta_cobrar']) ?>
-                            </td>
+                            <th>N.º Cuenta</th>
+                            <th>Cliente</th>
+                            <th>Cédula</th>
+                            <th>Fecha de venta</th>
+                            <th>Monto total</th>
+                            <th>Saldo pendiente</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
 
-                            <td>
-                                <?= esc($cuenta['nombre'] . ' ' . $cuenta['apellido']) ?>
-                            </td>
 
-                            <td><?= esc($cuenta['cedula']) ?></td>
+                    <tbody id="tablaCuentas">
 
-                            <td><?= esc($cuenta['fecha_venta']) ?></td>
+                        <?php if (!empty($cuentas)): ?>
 
-                            <td>
-                                G. <?= number_format($cuenta['monto_total'], 0, ',', '.') ?>
-                            </td>
+                            <?php foreach ($cuentas as $cuenta): ?>
 
-                            <td>
-                                G. <?= number_format($cuenta['saldo_pendiente'], 0, ',', '.') ?>
-                            </td>
+                                <tr class="fila-cuenta">
 
-                            <td class="estado">
-                                <?= esc($cuenta['estado']) ?>
-                            </td>
+                                    <td>
+                                        <span class="numero-cuenta">
+                                            #<?= esc($cuenta['id_cuenta_cobrar']) ?>
+                                        </span>
+                                    </td>
 
-                            <td>
-                                <a
-                                    href="<?= base_url('finanzas/cuentas-por-cobrar/pagar/' . $cuenta['id_cuenta_cobrar']) ?>"
-                                    class="boton">
-                                    Registrar pago
-                                </a>
+                                    <td>
+                                        <span class="nombre-cliente-cuenta">
+                                            <?= esc($cuenta['nombre'] . ' ' . $cuenta['apellido']) ?>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <?= esc($cuenta['cedula']) ?>
+                                    </td>
+
+                                    <td>
+                                        <span class="fecha-cuenta">
+                                            <i class="bi bi-calendar3"></i>
+                                            <?= esc($cuenta['fecha_venta']) ?>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        G. <?= number_format($cuenta['monto_total'], 0, ',', '.') ?>
+                                    </td>
+
+                                    <td>
+                                        <span class="saldo-cuenta">
+                                            G. <?= number_format($cuenta['saldo_pendiente'], 0, ',', '.') ?>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <?php if ((float) $cuenta['saldo_pendiente'] > 0): ?>
+
+                                            <span class="estado-pendiente">
+                                                <i class="bi bi-clock-history"></i>
+                                                <?= esc($cuenta['estado']) ?>
+                                            </span>
+
+                                        <?php else: ?>
+
+                                            <span class="estado-pagada">
+                                                <i class="bi bi-check-circle"></i>
+                                                Pagada
+                                            </span>
+
+                                        <?php endif; ?>
+                                    </td>
+
+                                    <td>
+                                        <?php if ((float) $cuenta['saldo_pendiente'] > 0): ?>
+
+                                            <a
+                                                href="<?= base_url('finanzas/cuentas-por-cobrar/pagar/' . $cuenta['id_cuenta_cobrar']) ?>"
+                                                class="boton-pago"
+                                            >
+                                                <i class="bi bi-cash-coin"></i>
+                                                Registrar pago
+                                            </a>
+
+                                        <?php else: ?>
+
+                                            <span class="sin-accion-cuenta">—</span>
+
+                                        <?php endif; ?>
+                                    </td>
+
+                                </tr>
+
+                            <?php endforeach; ?>
+
+                        <?php else: ?>
+
+                            <tr>
+                                <td colspan="8" class="sin-datos">
+                                    <div class="contenido-sin-cuentas">
+                                        <i class="bi bi-inbox"></i>
+                                        <strong>No hay cuentas por cobrar registradas.</strong>
+                                        <span>Cuando existan ventas con saldo pendiente, aparecerán en este listado.</span>
+                                    </div>
+                                </td>
+                            </tr>
+
+                        <?php endif; ?>
+
+
+                        <!-- MENSAJE DE BÚSQUEDA -->
+                        <tr id="sinResultados" class="sin-resultados">
+                            <td colspan="8">
+                                <i class="bi bi-search"></i>
+                                No se encontraron cuentas que coincidan con la búsqueda.
                             </td>
                         </tr>
 
-                    <?php endforeach; ?>
+                    </tbody>
 
-                <?php else: ?>
+                </table>
 
-                    <tr>
-                        <td colspan="8" class="sin-datos">
-                            No hay cuentas por cobrar registradas.
-                        </td>
-                    </tr>
+            </div>
 
-                <?php endif; ?>
+        </div>
 
-            </tbody>
-        </table>
+
+        <!-- NOTA -->
+        <div class="nota-cuentas">
+            <i class="bi bi-info-circle"></i>
+            <span>Desde este apartado podés consultar los saldos pendientes y registrar los pagos realizados por los clientes.</span>
+        </div>
 
     </div>
 
-</div>
+
+    <!-- BUSCADOR DINÁMICO -->
+    <script>
+
+        const buscador = document.getElementById('buscarCuenta');
+
+        const filas = document.querySelectorAll('.fila-cuenta');
+
+        const mensajeSinResultados = document.getElementById('sinResultados');
+
+
+        buscador.addEventListener('input', function () {
+
+            const texto = this.value
+                .toLowerCase()
+                .trim()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+
+            let resultados = 0;
+
+
+            filas.forEach(function (fila) {
+
+                const contenido = fila.textContent
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '');
+
+
+                if (contenido.includes(texto)) {
+
+                    fila.style.display = '';
+                    resultados++;
+
+                } else {
+
+                    fila.style.display = 'none';
+
+                }
+
+            });
+
+
+            mensajeSinResultados.style.display =
+                resultados === 0 && filas.length > 0
+                    ? 'table-row'
+                    : 'none';
+
+        });
+
+    </script>
 
 </body>
 </html>
