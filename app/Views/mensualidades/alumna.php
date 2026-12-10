@@ -1,672 +1,212 @@
-
-<!DOCTYPE html>
-<html lang="es">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>
-        Pagos de <?= esc($alumna['nombre'] . ' ' . $alumna['apellido']) ?>
-    </title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-        rel="stylesheet"
-    >
-
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-</head>
-
-<body>
-    <?= view('layouts/_barra_superior') ?>
-    <?= view('layouts/_menu') ?>
-
 <?php
-$nombreCompleto = trim($alumna['nombre'] . ' ' . $alumna['apellido']);
+$alumna             = $alumna ?? [];
+$mensualidades      = $mensualidades ?? [];
+$totalMensualidades = (int) ($totalMensualidades ?? 10);
+$pagadas            = (int) ($pagadas ?? 0);
+$pendientes         = (int) ($pendientes ?? 0);
+$cuentaPendiente    = (float) ($cuentaPendiente ?? 0);
+$totalPagado        = (float) ($totalPagado ?? 0);
+$rolUsuario         = (string) (session()->get('rol') ?? '');
+$puedeGestionar     = in_array($rolUsuario, ['Administrador', 'Encargada de Alumnas'], true);
 
-$meses = [
-    1  => 'Enero',
-    2  => 'Febrero',
-    3  => 'Marzo',
-    4  => 'Abril',
-    5  => 'Mayo',
-    6  => 'Junio',
-    7  => 'Julio',
-    8  => 'Agosto',
-    9  => 'Septiembre',
-    10 => 'Octubre',
-    11 => 'Noviembre',
-    12 => 'Diciembre'
+$mesesNombres = [
+    1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
+    5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
+    9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre',
 ];
 ?>
+<?= view('layouts/_head', ['titulo' => 'Estado de mensualidades']) ?>
 
-<div class="pagina-historial-alumna">
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-    <div class="historial-alumna-contenedor">
+    <div class="encabezado-pagina">
+        <div>
+            <span class="etiqueta-modulo">Mensualidades</span>
+            <h1>Estado de cuenta</h1>
+            <p>
+                <strong><?= esc(($alumna['nombre'] ?? '') . ' ' . ($alumna['apellido'] ?? '')) ?></strong>
+                · Nivel de curso: <?= esc($alumna['nombre_curso'] ?? '') ?>
+                <?php if (!empty($alumna['cedula'])): ?>
+                    · CI: <?= esc($alumna['cedula']) ?>
+                <?php endif; ?>
+            </p>
+        </div>
 
-        <!-- ENCABEZADO -->
-
-        <header class="encabezado-historial-alumna">
-
-            <div class="encabezado-historial-texto">
-
-                <span class="historial-alumna-etiqueta">
-                    <i class="bi bi-wallet2"></i>
-                    GESTIÓN DE MENSUALIDADES
-                </span>
-
-                <h1>Historial de pagos</h1>
-
-                <p>
-                    Consulta de mensualidades y situación financiera de la alumna.
-                </p>
-
-            </div>
-
-            <a
-                href="<?= base_url('mensualidades') ?>"
-                class="btn-volver-historial"
-            >
-                <i class="bi bi-arrow-left"></i>
-                Volver a mensualidades
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('mensualidades') ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-arrow-left"></i> Volver
             </a>
+            <?php if ($puedeGestionar): ?>
+                <a href="<?= base_url('mensualidades/registrar/' . $alumna['id_inscripcion']) ?>" class="btn-taller btn-taller-primario">
+                    <i class="bi bi-plus-circle"></i> Registrar pago
+                </a>
+            <?php endif; ?>
+        </div>
+    </div>
 
-        </header>
+    <?= view('layouts/_alertas') ?>
 
+    <div class="grid-kpi">
+        <article class="tarjeta-kpi kpi-exito">
+            <span class="kpi-etiqueta">Cuotas pagadas</span>
+            <strong class="kpi-valor"><?= $pagadas ?> / <?= $totalMensualidades ?></strong>
+        </article>
+        <article class="tarjeta-kpi kpi-advertencia">
+            <span class="kpi-etiqueta">Cuotas pendientes</span>
+            <strong class="kpi-valor"><?= $pendientes ?></strong>
+        </article>
+        <article class="tarjeta-kpi kpi-bordo">
+            <span class="kpi-etiqueta">Total abonado</span>
+            <strong class="kpi-valor"><?= esc(formatear_gs($totalPagado)) ?></strong>
+        </article>
+        <article class="tarjeta-kpi <?= $cuentaPendiente > 0 ? 'kpi-error' : 'kpi-exito' ?>">
+            <span class="kpi-etiqueta">Saldo anual estimado</span>
+            <strong class="kpi-valor"><?= esc(formatear_gs($cuentaPendiente)) ?></strong>
+        </article>
+    </div>
 
-        <!-- MENSAJES -->
+    <?php $avance = $totalMensualidades > 0 ? min(100, round(($pagadas / $totalMensualidades) * 100)) : 0; ?>
+    <section class="tarjeta-sistema mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <strong>Progreso del ciclo lectivo</strong>
+            <span class="estado-badge estado-rosa"><?= $avance ?>% completado</span>
+        </div>
+        <div class="progreso-atelier" role="progressbar" aria-valuenow="<?= $avance ?>" aria-valuemin="0" aria-valuemax="100">
+            <div class="progreso-atelier-barra" style="width: <?= $avance ?>%;"></div>
+        </div>
+    </section>
 
-        <?php if (session()->getFlashdata('success')): ?>
-
-            <div class="alerta-historial alerta-historial-exito">
-                <i class="bi bi-check-circle-fill"></i>
-                <span><?= esc(session()->getFlashdata('success')) ?></span>
+    <section class="tarjeta-sistema">
+        <div class="tarjeta-cabecera">
+            <div class="tarjeta-icono"><i class="bi bi-receipt"></i></div>
+            <div>
+                <h2>Historial de mensualidades</h2>
+                <p>Ciclo académico de febrero a noviembre (Gs. 10.000 por cuota).</p>
             </div>
-
-        <?php endif; ?>
-
-
-        <?php if (session()->getFlashdata('error')): ?>
-
-            <div class="alerta-historial alerta-historial-error">
-                <i class="bi bi-exclamation-circle-fill"></i>
-                <span><?= esc(session()->getFlashdata('error')) ?></span>
-            </div>
-
-        <?php endif; ?>
-
-
-        <!-- DATOS DE LA ALUMNA -->
-
-        <section class="ficha-alumna-historial">
-
-            <div class="ficha-alumna-identidad">
-
-                <div class="ficha-alumna-avatar">
-                    <i class="bi bi-person"></i>
-                </div>
-
-                <div>
-                    <span class="ficha-alumna-subtitulo">ALUMNA</span>
-                    <h2><?= esc($nombreCompleto) ?></h2>
-                    <p>
-                        <i class="bi bi-book"></i>
-                        <?= esc($alumna['nombre_curso']) ?>
-                    </p>
-                </div>
-
-            </div>
-
-            <div class="ficha-alumna-dato">
-
-                <span>
-                    <i class="bi bi-card-text"></i>
-                    Cédula de identidad
-                </span>
-
-                <strong><?= esc($alumna['cedula']) ?></strong>
-
-            </div>
-
-        </section>
-
-
-        <!-- RESUMEN FINANCIERO -->
-
-        <section class="seccion-resumen-historial">
-
-            <div class="titulo-seccion-historial">
-                <div>
-                    <h2>Resumen de mensualidades</h2>
-                    <p>Estado general de las cuotas correspondientes a la alumna.</p>
-                </div>
-            </div>
-
-
-            <div class="tarjetas-resumen-historial">
-
-                <!-- TOTAL DE MENSUALIDADES -->
-
-                <article class="tarjeta-historial tarjeta-historial-total">
-
-                    <div class="tarjeta-historial-icono">
-                        <i class="bi bi-calendar3"></i>
-                    </div>
-
-                    <div class="tarjeta-historial-contenido">
-                        <span>Mensualidades</span>
-                        <strong><?= esc($totalMensualidades) ?></strong>
-                        <small>Febrero a noviembre</small>
-                    </div>
-
-                </article>
-
-
-                <!-- PAGADAS -->
-
-                <article class="tarjeta-historial tarjeta-historial-pagadas">
-
-                    <div class="tarjeta-historial-icono">
-                        <i class="bi bi-check-circle"></i>
-                    </div>
-
-                    <div class="tarjeta-historial-contenido">
-                        <span>Pagadas</span>
-                        <strong><?= esc($pagadas) ?></strong>
-                        <small>Meses pagados</small>
-                    </div>
-
-                </article>
-
-
-                <!-- PENDIENTES -->
-
-                <article class="tarjeta-historial tarjeta-historial-pendientes">
-
-                    <div class="tarjeta-historial-icono">
-                        <i class="bi bi-clock-history"></i>
-                    </div>
-
-                    <div class="tarjeta-historial-contenido">
-                        <span>Pendientes</span>
-                        <strong><?= esc($pendientes) ?></strong>
-                        <small>Meses restantes</small>
-                    </div>
-
-                </article>
-
-
-                <!-- CUENTA PENDIENTE -->
-
-                <article class="tarjeta-historial tarjeta-historial-deuda">
-
-                    <div class="tarjeta-historial-icono">
-                        <i class="bi bi-exclamation-circle"></i>
-                    </div>
-
-                    <div class="tarjeta-historial-contenido">
-                        <span>Cuenta pendiente</span>
-
-                        <strong class="monto-resumen-historial">
-                            Gs. <?= number_format($cuentaPendiente, 0, ',', '.') ?>
-                        </strong>
-
-                        <small>Monto restante por pagar</small>
-                    </div>
-
-                </article>
-
-
-                <!-- TOTAL PAGADO -->
-
-                <article class="tarjeta-historial tarjeta-historial-recaudado">
-
-                    <div class="tarjeta-historial-icono">
-                        <i class="bi bi-cash-stack"></i>
-                    </div>
-
-                    <div class="tarjeta-historial-contenido">
-                        <span>Total pagado</span>
-
-                        <strong class="monto-resumen-historial">
-                            Gs. <?= number_format($totalPagado, 0, ',', '.') ?>
-                        </strong>
-
-                        <small>Dinero abonado por la alumna</small>
-                    </div>
-
-                </article>
-
-            </div>
-
-        </section>
-
-
-        <!-- HISTORIAL DE MENSUALIDADES -->
-
-        <section class="panel-historial-mensualidades">
-
-            <div class="encabezado-panel-historial">
-
-                <div>
-                    <span class="panel-historial-etiqueta">
-                        REGISTRO DE CUOTAS
-                    </span>
-
-                    <h2>Historial de mensualidades</h2>
-
-                    <p>
-                        Consulta el estado de cada cuota y las acciones disponibles.
-                    </p>
-                </div>
-
-                <div class="panel-historial-icono">
-                    <i class="bi bi-receipt"></i>
-                </div>
-
-            </div>
-
-
-            <div class="tabla-historial-contenedor">
-
-                <table class="tabla-historial-mensualidades">
-
+        </div>
+
+        <?php if (!empty($mensualidades)): ?>
+            <div class="tabla-contenedor">
+                <table class="tabla-sistema">
                     <thead>
                         <tr>
-                            <th>Año</th>
-                            <th>Mes</th>
-                            <th>Monto</th>
+                            <th>Período</th>
                             <th>Vencimiento</th>
-                            <th>Estado</th>
-                            <th class="text-center">Acciones</th>
+                            <th>Estado cuota</th>
+                            <th class="num">Monto</th>
+                            <th>Fecha de pago</th>
+                            <?php if ($puedeGestionar): ?>
+                                <th class="centro">Acciones</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
-
                     <tbody>
-
-                    <?php if (!empty($mensualidades)): ?>
-
-                        <?php foreach ($mensualidades as $mensualidad): ?>
-
+                        <?php foreach ($mensualidades as $m): ?>
                             <?php
-                            $pago = $mensualidad['pago'] ?? null;
-
-                            $pagoAnulado = (
-                                $pago &&
-                                $pago['estado'] === 'Anulado'
-                            );
-
-                            $pagoValido = (
-                                $pago &&
-                                $pago['estado'] === 'Pagado'
-                            );
-
-                            $nombreMes = $meses[$mensualidad['mes']] ?? 'Desconocido';
+                            $numMes    = (int) ($m['mes'] ?? 0);
+                            $nombreMes = ($mesesNombres[$numMes] ?? ('Mes ' . $numMes)) . ' ' . ($m['anio'] ?? '');
+                            $pago      = $m['pago'] ?? null;
+                            $estadoM   = (string) ($m['estado'] ?? '');
+                            $badgeCls  = 'estado-neutro';
+                            if ($estadoM === 'Pagada') {
+                                $badgeCls = 'estado-ok';
+                            } elseif ($estadoM === 'Pendiente') {
+                                $badgeCls = 'estado-alerta';
+                            } elseif ($estadoM === 'Vencida' || $estadoM === 'Anulada') {
+                                $badgeCls = 'estado-error';
+                            }
+                            $pagoValido = ($estadoM === 'Pagada' && $pago && ($pago['estado'] ?? '') === 'Pagado');
                             ?>
-
                             <tr>
-
-                                <!-- AÑO -->
-
+                                <td><strong><?= esc($nombreMes) ?></strong></td>
+                                <td><?= !empty($m['fecha_vencimiento']) ? esc(date('d/m/Y', strtotime($m['fecha_vencimiento']))) : '—' ?></td>
                                 <td>
-                                    <span class="dato-anio-historial">
-                                        <?= esc($mensualidad['anio']) ?>
-                                    </span>
-                                </td>
-
-
-                                <!-- MES -->
-
-                                <td>
-                                    <strong class="dato-mes-historial">
-                                        <?= esc($nombreMes) ?>
-                                    </strong>
-                                </td>
-
-
-                                <!-- MONTO -->
-
-                                <td>
-                                    <span class="dato-monto-historial">
-                                        Gs. <?= number_format($mensualidad['monto'], 0, ',', '.') ?>
-                                    </span>
-                                </td>
-
-
-                                <!-- VENCIMIENTO -->
-
-                                <td>
-                                    <span class="dato-vencimiento-historial">
-                                        <i class="bi bi-calendar-event"></i>
-
-                                        <?= date(
-                                            'd/m/Y',
-                                            strtotime($mensualidad['fecha_vencimiento'])
-                                        ) ?>
-                                    </span>
-                                </td>
-
-
-                                <!-- ESTADO -->
-
-                                <td>
-
-                                    <?php if ($pagoAnulado): ?>
-
-                                        <span class="estado-historial estado-historial-anulado">
-                                            <i class="bi bi-x-circle-fill"></i>
-                                            Anulada
-                                        </span>
-
-                                        <?php if (!empty($pago['motivo_anulacion'])): ?>
-
-                                            <span class="motivo-anulacion-historial">
-                                                Motivo:
-                                                <?= esc($pago['motivo_anulacion']) ?>
-                                            </span>
-
-                                        <?php endif; ?>
-
-
-                                    <?php elseif (
-                                        $mensualidad['estado'] === 'Pagada'
-                                        && $pagoValido
-                                    ): ?>
-
-                                        <span class="estado-historial estado-historial-pagado">
-                                            <i class="bi bi-check-circle-fill"></i>
-                                            Pagada
-                                        </span>
-
-
-                                    <?php elseif ($mensualidad['estado'] === 'Vencida'): ?>
-
-                                        <span class="estado-historial estado-historial-vencido">
-                                            <i class="bi bi-exclamation-circle-fill"></i>
-                                            Vencida
-                                        </span>
-
-
-                                    <?php else: ?>
-
-                                        <span class="estado-historial estado-historial-pendiente">
-                                            <i class="bi bi-clock-fill"></i>
-                                            Pendiente
-                                        </span>
-
+                                    <span class="estado-badge <?= $badgeCls ?>"><?= esc($estadoM) ?></span>
+                                    <?php if ($pago && ($pago['estado'] ?? '') === 'Anulado' && !empty($pago['motivo_anulacion'])): ?>
+                                        <small class="d-block texto-suave mt-1">Motivo: <?= esc($pago['motivo_anulacion']) ?></small>
                                     <?php endif; ?>
-
                                 </td>
-
-
-                                <!-- ACCIONES -->
-
-                                <td>
-
-                                    <div class="acciones-historial-mensualidad">
-
-                                        <?php if (
-                                            $mensualidad['estado'] === 'Pagada'
-                                            && $pagoValido
-                                        ): ?>
-
-                                            <a
-                                                href="<?= base_url(
-                                                    'mensualidades/editar/' .
-                                                    $mensualidad['id_mensualidad']
-                                                ) ?>"
-                                                class="btn-editar-historial"
-                                            >
-                                                <i class="bi bi-pencil-square"></i>
-                                                Editar
-                                            </a>
-
-
-                                            <button
-                                                type="button"
-                                                class="btn-anular-historial"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#modalAnular"
-                                                data-id="<?= esc($mensualidad['id_mensualidad']) ?>"
-                                                data-mes="<?= esc($nombreMes) ?>"
-                                                data-anio="<?= esc($mensualidad['anio']) ?>"
-                                            >
-                                                <i class="bi bi-x-circle"></i>
-                                                Anular
-                                            </button>
-
-
-                                        <?php elseif ($pagoAnulado): ?>
-
-                                            <a
-                                                href="<?= base_url(
-                                                    'mensualidades/registrar/' .
-                                                    $alumna['id_inscripcion']
-                                                ) ?>"
-                                                class="btn-registrar-pago-historial"
-                                            >
-                                                <i class="bi bi-cash-coin"></i>
-                                                Registrar pago
-                                            </a>
-
-
-                                        <?php else: ?>
-
-                                            <span class="sin-accion-historial">
-                                                <i class="bi bi-dash-circle"></i>
-                                                Sin pago registrado
-                                            </span>
-
-                                        <?php endif; ?>
-
-                                    </div>
-
-                                </td>
-
+                                <td class="num"><?= esc(formatear_gs($pago ? $pago['monto_pagado'] : ($m['monto'] ?? 10000))) ?></td>
+                                <td><?= ($pago && !empty($pago['fecha_pago'])) ? esc(date('d/m/Y', strtotime($pago['fecha_pago']))) : '<span class="texto-suave">—</span>' ?></td>
+                                <?php if ($puedeGestionar): ?>
+                                    <td>
+                                        <div class="acciones-fila centro">
+                                            <?php if ($pagoValido): ?>
+                                                <a href="<?= base_url('mensualidades/editar/' . $m['id_mensualidad']) ?>"
+                                                   class="btn-taller btn-taller-suave btn-taller-sm"
+                                                   title="Editar pago">
+                                                    <i class="bi bi-pencil"></i> Editar
+                                                </a>
+                                                <button type="button"
+                                                        class="btn-taller btn-taller-peligro btn-taller-sm js-abrir-anular"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalAnularPago"
+                                                        data-action="<?= base_url('mensualidades/anular/' . $m['id_mensualidad']) ?>"
+                                                        data-detalle="<?= esc($nombreMes) ?>">
+                                                    <i class="bi bi-x-circle"></i> Anular
+                                                </button>
+                                            <?php else: ?>
+                                                <span class="texto-suave">Sin acciones</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                <?php endif; ?>
                             </tr>
-
                         <?php endforeach; ?>
-
-                    <?php else: ?>
-
-                        <tr>
-                            <td colspan="6">
-
-                                <div class="vacio-historial-mensualidades">
-
-                                    <div class="vacio-historial-icono">
-                                        <i class="bi bi-calendar2-x"></i>
-                                    </div>
-
-                                    <strong>Sin mensualidades registradas</strong>
-
-                                    <p>
-                                        Esta alumna todavía no tiene mensualidades para mostrar.
-                                    </p>
-
-                                </div>
-
-                            </td>
-                        </tr>
-
-                    <?php endif; ?>
-
                     </tbody>
-
                 </table>
-
             </div>
-
-        </section>
-
-
-        <!-- NOTA INFORMATIVA -->
-
-        <div class="nota-historial-mensualidades">
-            <i class="bi bi-info-circle"></i>
-
-            <span>
-                Los pagos anulados se mantienen visibles en el historial para
-                conservar el registro de las operaciones realizadas.
-            </span>
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- MODAL PARA ANULAR PAGO -->
-
-<div
-    class="modal fade modal-anular-historial"
-    id="modalAnular"
-    tabindex="-1"
-    aria-labelledby="modalAnularLabel"
-    aria-hidden="true"
->
-
-    <div class="modal-dialog modal-dialog-centered">
-
-        <div class="modal-content">
-
-            <div class="modal-header">
-
-                <div class="modal-titulo-anular">
-                    <div class="modal-icono-anular">
-                        <i class="bi bi-exclamation-triangle"></i>
-                    </div>
-
-                    <div>
-                        <h5 class="modal-title" id="modalAnularLabel">
-                            Anular pago
-                        </h5>
-
-                        <p>Confirmá los datos antes de continuar.</p>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="modal"
-                    aria-label="Cerrar"
-                ></button>
-
+        <?php else: ?>
+            <div class="estado-vacio">
+                <i class="bi bi-calendar-x"></i>
+                <p>Esta alumna todavía no tiene pagos de mensualidad registrados.</p>
+                <?php if ($puedeGestionar): ?>
+                    <a href="<?= base_url('mensualidades/registrar/' . $alumna['id_inscripcion']) ?>" class="btn-taller btn-taller-primario">
+                        <i class="bi bi-plus-circle"></i> Registrar primera mensualidad
+                    </a>
+                <?php endif; ?>
             </div>
+        <?php endif; ?>
+    </section>
 
-
-            <form id="formAnular" method="post">
-
-                <?= csrf_field() ?>
-
-                <div class="modal-body">
-
-                    <p class="texto-confirmacion-anular">
-                        Estás por anular el pago correspondiente a:
-                    </p>
-
-                    <div class="mensualidad-seleccionada-anular">
-                        <i class="bi bi-calendar2-check"></i>
-                        <strong id="mensualidadSeleccionada"></strong>
-                    </div>
-
-
-                    <div class="campo-motivo-anular">
-
-                        <label for="motivo_anulacion">
-                            Motivo de la anulación
-                            <span>*</span>
-                        </label>
-
-                        <textarea
-                            name="motivo_anulacion"
-                            id="motivo_anulacion"
-                            rows="4"
-                            maxlength="255"
-                            required
-                            placeholder="Ej.: Se registró una mensualidad por error."
-                        ></textarea>
-
-                        <small>
-                            Indicá brevemente por qué se anula el pago.
-                        </small>
-
-                    </div>
-
+    <?php if ($puedeGestionar): ?>
+        <div class="modal fade modal-taller" id="modalAnularPago" tabindex="-1" aria-labelledby="tituloModalAnular" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form id="formAnularPago" method="post" action="">
+                        <?= csrf_field() ?>
+                        <div class="modal-header">
+                            <h2 class="modal-title h5" id="tituloModalAnular">Anular pago de mensualidad</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-3">
+                                Estás por anular el pago de <strong id="detalleAnularPago"></strong>.
+                                La cuota conservará su registro histórico de anulación.
+                            </p>
+                            <div class="campo-grupo">
+                                <label for="motivo_anulacion">Motivo de anulación <span class="requerido">*</span></label>
+                                <textarea id="motivo_anulacion"
+                                          name="motivo_anulacion"
+                                          rows="3"
+                                          maxlength="255"
+                                          placeholder="Indicá el motivo de la anulación..."
+                                          required></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn-taller btn-taller-suave" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn-taller btn-taller-peligro">
+                                <i class="bi bi-x-circle"></i> Confirmar anulación
+                            </button>
+                        </div>
+                    </form>
                 </div>
-
-
-                <div class="modal-footer">
-
-                    <button
-                        type="button"
-                        class="btn-cancelar-anulacion"
-                        data-bs-dismiss="modal"
-                    >
-                        Cancelar
-                    </button>
-
-                    <button type="submit" class="btn-confirmar-anulacion">
-                        <i class="bi bi-x-circle"></i>
-                        Sí, anular pago
-                    </button>
-
-                </div>
-
-            </form>
-
+            </div>
         </div>
+    <?php endif; ?>
 
-    </div>
-
-</div>
-
-
-<!-- BOOTSTRAP -->
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-
-<!-- FUNCIONALIDAD DEL MODAL -->
-
-<script>
-
-document.addEventListener('DOMContentLoaded', function () {
-
-    const modalAnular = document.getElementById('modalAnular');
-
-    if (!modalAnular) {
-        return;
-    }
-
-    modalAnular.addEventListener('show.bs.modal', function (event) {
-
-        const boton = event.relatedTarget;
-
-        const id = boton.getAttribute('data-id');
-        const mes = boton.getAttribute('data-mes');
-        const anio = boton.getAttribute('data-anio');
-
-        document.getElementById('mensualidadSeleccionada').textContent =
-            mes + ' de ' + anio;
-
-        document.getElementById('formAnular').action =
-            '<?= base_url('mensualidades/anular/') ?>' + id;
-
-        document.getElementById('motivo_anulacion').value = '';
-
-    });
-
-});
-
-</script>
-
-</body>
-</html>
+<?= view('layouts/_pie', ['extraJs' => ['assets/js/modulos.js']]) ?>

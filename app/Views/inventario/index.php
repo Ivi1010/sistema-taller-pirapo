@@ -1,243 +1,85 @@
+<?php $esAdmin = ((session()->get('rol') ?? '') === 'Administrador'); ?>
+<?= view('layouts/_head', ['titulo' => 'Inventario', 'extraCss' => ['assets/css/inventario.css']]) ?>
 
-<!DOCTYPE html>
-<html lang="es">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Inventario | Taller de Confección Municipal de Pirapó</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-          rel="stylesheet">
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-          rel="stylesheet">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
-          rel="stylesheet">
-<link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-
-</head>
-
-<body>
-    <?= view('layouts/_barra_superior') ?>
+<body class="con-layout">
+<div class="taller-layout">
     <?= view('layouts/_menu') ?>
-    <!-- CONTENIDO PRINCIPAL -->
+    <?= view('layouts/_barra_superior') ?>
 
-    <div class="contenido-principal">
+    <div class="encabezado-pagina">
+        <div>
+            <span class="etiqueta-modulo">Inventario y Comercio</span>
+            <h1>Gestión de inventario</h1>
+            <p>Organización de insumos, variantes de telas y mercerías, movimientos de stock y operaciones comerciales.</p>
+        </div>
 
-        <!-- OPCIONES DE INVENTARIO -->
-
-        <main class="seccion-modulos">
-
-            <div class="seccion-encabezado">
-
-                <div>
-                    <div class="seccion-etiqueta">
-                        Administración de inventario
-                    </div>
-
-                    <h3>Opciones del módulo</h3>
-
-                    <p>
-                        Acceda a las funciones para administrar los productos y sus movimientos.
-                    </p>
-                </div>
-
-                <span class="modulo-contador">
-                    04 OPCIONES
-                </span>
-
-            </div>
-
-            <div class="row g-4">
-
-                <!-- PRODUCTOS -->
-
-                <div class="col-12 col-sm-6 col-xl-4">
-
-                    <article class="modulo-card productos">
-
-                        <div class="modulo-superior">
-                            <div class="modulo-icono">
-                                <i class="bi bi-tags"></i>
-                            </div>
-                            <span class="modulo-numero">01</span>
-                        </div>
-
-                        <h4>Productos</h4>
-
-                        <p>
-                            Registre, consulte y administre los productos
-                            y materiales disponibles en el taller.
-                        </p>
-
-                        <a href="<?= base_url('inventario/productos') ?>"
-                           class="modulo-boton">
-                            <span>Ingresar a productos</span>
-                            <i class="bi bi-arrow-right"></i>
-                        </a>
-
-                    </article>
-
-                </div>
-
-                <!-- COMPRAS -->
-
-                <div class="col-12 col-sm-6 col-xl-4">
-
-                    <article class="modulo-card compras">
-
-                        <div class="modulo-superior">
-                            <div class="modulo-icono">
-                                <i class="bi bi-cart-plus"></i>
-                            </div>
-                            <span class="modulo-numero">03</span>
-                        </div>
-
-                        <h4>Compras</h4>
-
-                        <p>
-                            Registre las compras de productos y materiales
-                            para controlar las entradas al inventario.
-                        </p>
-
-                        <a href="<?= base_url('inventario/compras') ?>"
-                           class="modulo-boton">
-                            <span>Ingresar a compras</span>
-                            <i class="bi bi-arrow-right"></i>
-                        </a>
-
-                    </article>
-
-                </div>
-
-                <!-- VENTAS -->
-
-                <div class="col-12 col-sm-6 col-xl-4">
-
-                    <article class="modulo-card ventas">
-
-                        <div class="modulo-superior">
-                            <div class="modulo-icono">
-                                <i class="bi bi-cart-check"></i>
-                            </div>
-                            <span class="modulo-numero">04</span>
-                        </div>
-
-                        <h4>Ventas</h4>
-
-                        <p>
-                            Permita registrar las ventas de materiales
-                            y controlar las salidas de productos del inventario.
-                        </p>
-
-                        <a href="<?= base_url('inventario/ventas') ?>"
-                           class="modulo-boton">
-                            <span>Ingresar a ventas</span>
-                            <i class="bi bi-arrow-right"></i>
-                        </a>
-
-                    </article>
-
-                </div>
-
-                <!-- MOVIMIENTOS -->
-
-                <div class="col-12 col-sm-6 col-xl-4">
-
-                    <article class="modulo-card movimientos">
-
-                        <div class="modulo-superior">
-                            <div class="modulo-icono">
-                                <i class="bi bi-arrow-left-right"></i>
-                            </div>
-                            <span class="modulo-numero">05</span>
-                        </div>
-
-                        <h4>Movimientos</h4>
-
-                        <p>
-                            Consulte los movimientos de entrada y salida
-                            registrados para los productos del inventario.
-                        </p>
-
-                        <a href="<?= base_url('inventario/movimientos') ?>"
-                           class="modulo-boton">
-                            <span>Ingresar a movimientos</span>
-                            <i class="bi bi-arrow-right"></i>
-                        </a>
-
-                    </article>
-
-                </div>
-
-            </div>
-
-        </main>
-
-        <!-- PIE DE PÁGINA -->
-
-        <footer class="pie-pagina">
-
-            <div class="pie-marca">
-                <i class="bi bi-scissors"></i>
-                Taller de Confección Municipal de Pirapó
-            </div>
-
-            <div>
-                Sistema de Gestión Administrativa
-            </div>
-
-        </footer>
-
+        <div class="acciones-encabezado">
+            <?php if ($esAdmin): ?>
+                <a href="<?= base_url('inventario/productos/crear') ?>" class="btn-taller btn-taller-primario">
+                    <i class="bi bi-plus-circle"></i> Nuevo producto
+                </a>
+            <?php endif; ?>
+        </div>
     </div>
 
-    <!-- MENÚ RESPONSIVE -->
+    <?= view('layouts/_alertas') ?>
 
-    <script>
-        const sidebar = document.getElementById('sidebar');
-        const botonMenu = document.getElementById('botonMenu');
-        const fondoMenu = document.getElementById('fondoMenu');
+    <div class="grid-modulos">
+        <a href="<?= base_url('inventario/productos') ?>" class="modulo-card">
+            <div class="modulo-icono"><i class="bi bi-box-seam"></i></div>
+            <div class="modulo-detalle">
+                <h3>Productos y stock</h3>
+                <p>Consultar existencias actuales, variantes por marca o color, y presentaciones de venta.</p>
+            </div>
+            <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+        </a>
 
-        function abrirMenu() {
-            sidebar.classList.add('abierto');
-            fondoMenu.classList.add('visible');
-            botonMenu.setAttribute('aria-expanded', 'true');
-        }
+        <a href="<?= base_url('inventario/movimientos') ?>" class="modulo-card">
+            <div class="modulo-icono"><i class="bi bi-arrow-left-right"></i></div>
+            <div class="modulo-detalle">
+                <h3>Movimientos de stock</h3>
+                <p>Historial de entradas y salidas en la unidad de control de cada material.</p>
+            </div>
+            <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+        </a>
 
-        function cerrarMenu() {
-            sidebar.classList.remove('abierto');
-            fondoMenu.classList.remove('visible');
-            botonMenu.setAttribute('aria-expanded', 'false');
-        }
+        <a href="<?= base_url('inventario/catalogos') ?>" class="modulo-card">
+            <div class="modulo-icono"><i class="bi bi-tags"></i></div>
+            <div class="modulo-detalle">
+                <h3>Catálogos</h3>
+                <p>Categorías de insumos, unidades de medida, marcas y colores disponibles.</p>
+            </div>
+            <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+        </a>
 
-        botonMenu.addEventListener('click', function () {
-            if (sidebar.classList.contains('abierto')) {
-                cerrarMenu();
-            } else {
-                abrirMenu();
-            }
-        });
+        <?php if ($esAdmin): ?>
+            <a href="<?= base_url('inventario/movimientos/entrada') ?>" class="modulo-card">
+                <div class="modulo-icono"><i class="bi bi-box-arrow-in-down"></i></div>
+                <div class="modulo-detalle">
+                    <h3>Entrada manual</h3>
+                    <p>Registrar ajustes o ingresos directos de stock sobre una variante.</p>
+                </div>
+                <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+            </a>
 
-        fondoMenu.addEventListener('click', cerrarMenu);
+            <a href="<?= base_url('compras') ?>" class="modulo-card">
+                <div class="modulo-icono"><i class="bi bi-bag-plus"></i></div>
+                <div class="modulo-detalle">
+                    <h3>Compras a proveedores</h3>
+                    <p>Registrar compras de materiales, pagos realizados y saldos pendientes con proveedores.</p>
+                </div>
+                <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+            </a>
 
-        document.addEventListener('keydown', function (evento) {
-            if (evento.key === 'Escape') {
-                cerrarMenu();
-            }
-        });
+            <a href="<?= base_url('ventas') ?>" class="modulo-card">
+                <div class="modulo-icono"><i class="bi bi-receipt-cutoff"></i></div>
+                <div class="modulo-detalle">
+                    <h3>Ventas de insumos</h3>
+                    <p>Ventas al contado o a crédito con descuento automático del stock disponible.</p>
+                </div>
+                <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+            </a>
+        <?php endif; ?>
+    </div>
 
-        window.addEventListener('resize', function () {
-            if (window.innerWidth > 767) {
-                cerrarMenu();
-            }
-        });
-    </script>
-
-</body>
-</html>
+<?= view('layouts/_pie') ?>

@@ -6,6 +6,13 @@ use App\Models\MensualidadModel;
 use App\Models\PagoMensualidadModel;
 use App\Models\InscripcionModel;
 
+/**
+ * Controlador del módulo de mensualidades.
+ *
+ * Administra el listado de alumnas inscritas, la actualización automática de cuotas
+ * vencidas, el registro múltiple de mensualidades, la edición de pagos y la anulación
+ * con conservación del historial.
+ */
 class Mensualidades extends BaseController
 {
     protected $mensualidadModel;
@@ -157,9 +164,9 @@ public function guardarVarios()
         'cantidad'
     );
 
-    $fechaPago = $this->request->getPost(
+    $fechaPago = trim((string) $this->request->getPost(
         'fecha_pago'
-    );
+    ));
 
 
     // =================================================
@@ -171,13 +178,14 @@ public function guardarVarios()
         empty($anioInicial) ||
         empty($mesInicial) ||
         empty($cantidad) ||
-        empty($fechaPago)
+        !fecha_valida_ymd($fechaPago)
     ) {
         return redirect()
             ->back()
+            ->withInput()
             ->with(
                 'error',
-                'Debe completar todos los campos.'
+                'Debés completar todos los campos con una fecha de pago válida.'
             );
     }
 
@@ -804,13 +812,13 @@ public function actualizar($idMensualidad)
         'anio'
     );
 
-    $monto = (float) $this->request->getPost(
+    $monto = parsear_monto_gs($this->request->getPost(
         'monto'
-    );
+    ));
 
-    $fechaPago = $this->request->getPost(
+    $fechaPago = trim((string) $this->request->getPost(
         'fecha_pago'
-    );
+    ));
 
 
     // =================================================
@@ -838,15 +846,16 @@ public function actualizar($idMensualidad)
     if (
         empty($mes) ||
         empty($anio) ||
-        empty($monto) ||
-        empty($fechaPago)
+        $monto === null ||
+        !fecha_valida_ymd($fechaPago)
     ) {
 
         return redirect()
             ->back()
+            ->withInput()
             ->with(
                 'error',
-                'Debe completar todos los campos.'
+                'Debés completar todos los campos con valores y fecha válidos.'
             );
     }
 

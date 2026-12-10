@@ -5,13 +5,13 @@ namespace App\Libraries;
 use Config\Database;
 
 /**
- * Reglas comunes de compras, ventas y movimientos.
+ * Servicio compartido de inventario para compras, ventas y movimientos.
  *
- * El stock se controla por VARIANTE y siempre en la unidad de control del
- * producto. La variante de cada compra o venta se toma de la presentación
- * elegida (presentacion_producto.id_variante).
- *
- * Copiar en: app/Libraries/InventarioService.php
+ * Centraliza la resolución de variantes y el cálculo de stock real:
+ * - El stock se controla por variante (`id_variante`) y siempre en la unidad
+ *   base de control del producto (`producto.id_unidad_base`).
+ * - La variante asociada a cada compra o venta se obtiene desde la presentación
+ *   elegida (`presentacion_producto.id_variante`) para evitar manipulaciones desde el cliente.
  */
 class InventarioService
 {
@@ -23,7 +23,11 @@ class InventarioService
     }
 
     /**
-     * Texto que identifica una variante: marca · color · código.
+     * Construye una etiqueta legible que identifica una variante: marca · color · código.
+     *
+     * @param array<string, mixed> $fila Datos de la variante.
+     *
+     * @return string Etiqueta descriptiva para mostrar en selectores y listados.
      */
     public static function etiquetaVariante(array $fila): string
     {
@@ -38,14 +42,16 @@ class InventarioService
         }
 
         if (!empty($fila['descripcion_variante'])) {
-            return $fila['descripcion_variante'];
+            return (string) $fila['descripcion_variante'];
         }
 
         return 'Variante única';
     }
 
     /**
-     * Variantes activas indexadas por id_variante.
+     * Obtiene todas las variantes activas indexadas por `id_variante`.
+     *
+     * @return array<int, array<string, mixed>>
      */
     public function variantesActivas(): array
     {
@@ -69,7 +75,11 @@ class InventarioService
     }
 
     /**
-     * Variantes activas agrupadas por producto: [id_producto => [variantes]].
+     * Agrupa las variantes activas por producto: `[id_producto => [variantes]]`.
+     *
+     * @param array<int, array<string, mixed>>|null $variantes Listado pre-cargado opcional.
+     *
+     * @return array<int, list<array<string, mixed>>>
      */
     public function variantesPorProducto(?array $variantes = null): array
     {
@@ -84,9 +94,10 @@ class InventarioService
     }
 
     /**
-     * Presentaciones que se pueden comprar o vender, cada una con su variante
-     * resuelta (id_variante y variante). Se omiten las que no tienen una
-     * variante activa que se pueda determinar.
+     * Lista las presentaciones disponibles para compra o venta, resolviendo su variante activa.
+     * Se omiten las presentaciones cuya variante esté inactiva o no pueda determinarse.
+     *
+     * @return list<array<string, mixed>>
      */
     public function presentaciones(): array
     {
@@ -118,8 +129,11 @@ class InventarioService
     }
 
     /**
-     * Variante a la que pertenece una presentación (o null si no se puede
-     * determinar o si la variante está inactiva).
+     * Resuelve la variante activa correspondiente a una presentación.
+     *
+     * @param array<string, mixed> $presentacion Registro de `presentacion_producto`.
+     *
+     * @return int|null ID de la variante o null si no está disponible.
      */
     public function resolverVariante(array $presentacion): ?int
     {
@@ -132,6 +146,9 @@ class InventarioService
         );
     }
 
+    /**
+     * Determina el ID de variante desde la presentación o por única variante del producto.
+     */
     private function variantePara(array $presentacion, array $variantes, array $porProducto): ?int
     {
         if (!empty($presentacion['id_variante'])) {
@@ -140,14 +157,16 @@ class InventarioService
             return isset($variantes[$id]) ? $id : null;
         }
 
-        // Presentación general: sirve solo si el producto tiene una única variante.
+        // Presentación general: solo aplica si el producto tiene una única variante activa
         $lista = $porProducto[(int) $presentacion['id_producto']] ?? [];
 
         return count($lista) === 1 ? (int) $lista[0]['id_variante'] : null;
     }
 
     /**
-     * Stock actual de todas las variantes: [id_variante => stock].
+     * Calcula el stock actual consolidado de todas las variantes: `[id_variante => stock]`.
+     *
+     * @return array<int, float>
      */
     public function stockPorVariante(): array
     {
@@ -162,7 +181,7 @@ class InventarioService
 
         foreach ($filas as $fila) {
             $id = (int) $fila['id_variante'];
-            $stock[$id] = $stock[$id] ?? 0;
+            $stock[$id] = $stock[$id] ?? 0.0;
 
             if (strtolower($fila['tipo_movimiento']) === 'entrada') {
                 $stock[$id] += (float) $fila['total'];
@@ -175,7 +194,11 @@ class InventarioService
     }
 
     /**
-     * Stock actual de una variante.
+     * Calcula el stock actual disponible para una variante específica.
+     *
+     * @param int $idVariante Identificador de la variante.
+     *
+     * @return float Stock neto (entradas menos salidas).
      */
     public function stockDeVariante(int $idVariante): float
     {

@@ -6,6 +6,12 @@ use App\Libraries\InventarioService;
 use App\Models\MovimientoInventarioModel;
 use App\Models\ProductoModel;
 
+/**
+ * Controlador de movimientos de inventario.
+ *
+ * Muestra el historial de entradas y salidas en la unidad de control de cada
+ * producto y permite registrar entradas manuales (por ejemplo, stock inicial).
+ */
 class MovimientoInventarioController extends BaseController
 {
     protected $movimientoModel;
@@ -18,7 +24,7 @@ class MovimientoInventarioController extends BaseController
     }
 
     /**
-     * Lista de movimientos (con la variante de cada uno)
+     * Lista todos los movimientos de inventario con su producto, variante y unidad.
      */
     public function index()
     {
@@ -60,13 +66,13 @@ class MovimientoInventarioController extends BaseController
             ->findAll();
 
         return view('inventario/movimientos/index', [
-            'titulo' => 'Movimientos de inventario',
-            'movimientos' => $movimientos
+            'titulo'      => 'Movimientos de inventario',
+            'movimientos' => $movimientos,
         ]);
     }
 
     /**
-     * Formulario para registrar una entrada manual (ej.: stock inicial)
+     * Muestra el formulario para registrar una entrada manual de stock.
      */
     public function crearEntrada()
     {
@@ -91,80 +97,73 @@ class MovimientoInventarioController extends BaseController
         foreach ($servicio->variantesPorProducto() as $idProducto => $variantes) {
             foreach ($variantes as $variante) {
                 $variantesPorProducto[$idProducto][] = [
-                    'id' => (int) $variante['id_variante'],
-                    'texto' => $variante['etiqueta']
+                    'id'    => (int) $variante['id_variante'],
+                    'texto' => $variante['etiqueta'],
                 ];
             }
         }
 
         return view('inventario/movimientos/entrada', [
-            'titulo' => 'Registrar entrada de inventario',
-            'productos' => $productos,
-            'variantesPorProducto' => $variantesPorProducto
+            'titulo'               => 'Registrar entrada de inventario',
+            'productos'            => $productos,
+            'variantesPorProducto' => $variantesPorProducto,
         ]);
     }
 
     /**
-     * Guarda una entrada de inventario (siempre asociada a una variante)
+     * Valida y guarda una entrada manual de inventario asociada a una variante activa.
      */
     public function guardarEntrada()
     {
         $idProducto = $this->request->getPost('id_producto');
         $idVariante = $this->request->getPost('id_variante');
-        $cantidad = $this->request->getPost('cantidad');
-        $fecha = $this->request->getPost('fecha');
+        $cantidad = parsear_numero_decimal($this->request->getPost('cantidad'));
+        $fecha = trim((string) $this->request->getPost('fecha'));
 
-        if (empty($idProducto)) {
-            return redirect()
-                ->back()
+        if (empty($idProducto) || !ctype_digit((string) $idProducto)) {
+            return redirect()->back()
                 ->withInput()
-                ->with('error', 'Debe seleccionar un producto.');
+                ->with('error', 'Debés seleccionar un producto válido.');
         }
 
-        if (!is_numeric($cantidad) || (float) $cantidad <= 0) {
-            return redirect()
-                ->back()
+        if ($cantidad === null || $cantidad <= 0) {
+            return redirect()->back()
                 ->withInput()
                 ->with('error', 'La cantidad debe ser mayor que cero.');
         }
 
-        if (empty($fecha) || !\DateTime::createFromFormat('Y-m-d', $fecha)) {
-            return redirect()
-                ->back()
+        if (!fecha_valida_ymd($fecha)) {
+            return redirect()->back()
                 ->withInput()
-                ->with('error', 'Debe indicar una fecha válida.');
+                ->with('error', 'Debés indicar una fecha válida.');
         }
 
-        $producto = $this->productoModel->find($idProducto);
+        $producto = $this->productoModel->find((int) $idProducto);
 
         if (!$producto) {
-            return redirect()
-                ->back()
+            return redirect()->back()
                 ->withInput()
                 ->with('error', 'El producto seleccionado no existe.');
         }
 
-        // Variantes activas del producto.
         $servicio = new InventarioService();
         $variantes = $servicio->variantesPorProducto()[(int) $idProducto] ?? [];
 
         if (empty($variantes)) {
-            return redirect()
-                ->back()
+            return redirect()->back()
                 ->withInput()
-                ->with('error', 'El producto no tiene variantes activas. Editalo para agregar una.');
+                ->with('error', 'El producto no tiene variantes activas. Editá el producto para agregar una.');
         }
 
-        // Si el producto tiene una sola variante, se usa esa automáticamente.
+        // Si el producto tiene una sola variante activa, se asigna automáticamente
         if (empty($idVariante) && count($variantes) === 1) {
             $idVariante = $variantes[0]['id_variante'];
         }
 
-        if (empty($idVariante)) {
-            return redirect()
-                ->back()
+        if (empty($idVariante) || !ctype_digit((string) $idVariante)) {
+            return redirect()->back()
                 ->withInput()
-                ->with('error', 'Debe seleccionar la variante.');
+                ->with('error', 'Debés seleccionar la variante correspondiente.');
         }
 
         $idVarianteValida = false;
@@ -172,40 +171,34 @@ class MovimientoInventarioController extends BaseController
         foreach ($variantes as $variante) {
             if ((int) $variante['id_variante'] === (int) $idVariante) {
                 $idVarianteValida = true;
+                break;
             }
         }
 
         if (!$idVarianteValida) {
-            return redirect()
-                ->back()
+            return redirect()->back()
                 ->withInput()
                 ->with('error', 'La variante seleccionada no pertenece al producto.');
         }
 
         $db = \Config\Database::connect();
-
         $guardado = $db->table('movimiento_inventario')->insert([
-            'id_producto' => $idProducto,
-            'id_variante' => (int) $idVariante,
+            'id_producto'       => (int) $idProducto,
+            'id_variante'       => (int) $idVariante,
             'id_detalle_compra' => null,
-            'id_detalle_venta' => null,
-            'tipo_movimiento' => 'Entrada',
-            'cantidad' => (float) $cantidad,
-            'fecha' => $fecha
+            'id_detalle_venta'  => null,
+            'tipo_movimiento'   => 'Entrada',
+            'cantidad'          => round($cantidad, 2),
+            'fecha'             => $fecha,
         ]);
 
         if (!$guardado) {
-            return redirect()
-                ->back()
+            return redirect()->back()
                 ->withInput()
                 ->with('error', 'No se pudo registrar la entrada.');
         }
 
-        return redirect()
-            ->to('/inventario/movimientos')
-            ->with(
-                'success',
-                'Entrada de inventario registrada correctamente.'
-            );
+        return redirect()->to('/inventario/movimientos')
+            ->with('success', 'Entrada de inventario registrada correctamente.');
     }
 }

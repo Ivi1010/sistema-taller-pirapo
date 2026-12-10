@@ -124,3 +124,8 @@ _modules/*
 
 /results/
 /phpunit.xml
+
+# Archivos locales de respaldo y depuracion
+app/Controllers.zip
+app/Models.zip
+spark-debug.txt

@@ -1,54 +1,47 @@
 <?php
-$producto = $producto ?? [];
-$variantes = $variantes ?? [];
-$presentaciones = $presentaciones ?? [];
-$categorias = $categorias ?? [];
-$unidades = $unidades ?? [];
-$marcas = $marcas ?? [];
-$colores = $colores ?? [];
+$producto          = $producto ?? [];
+$presentaciones    = $presentaciones ?? [];
+$variantes         = $variantes ?? [];
+$categorias        = $categorias ?? [];
+$unidades          = $unidades ?? [];
+$marcas            = $marcas ?? [];
+$colores           = $colores ?? [];
 $atributosVariante = $atributosVariante ?? [];
-$titulo = $titulo ?? 'Editar producto';
 
-$idProducto = (int) $producto['id_producto'];
+$idProducto = (int) ($producto['id_producto'] ?? 0);
 
-// Categoría y unidad actuales (solo lectura: cambiarlas alteraría el stock y el historial).
 $categoriaActual = null;
-foreach ($categorias as $c) {
-    if ((int) $c['id_categoria'] === (int) $producto['id_categoria']) {
-        $categoriaActual = $c;
+foreach ($categorias as $cat) {
+    if ((int) $cat['id_categoria'] === (int) ($producto['id_categoria'] ?? 0)) {
+        $categoriaActual = $cat;
+        break;
     }
 }
 
 $unidadActual = null;
-foreach ($unidades as $u) {
-    if ((int) $u['id_unidad'] === (int) $producto['id_unidad_base']) {
-        $unidadActual = $u;
+foreach ($unidades as $uni) {
+    if ((int) $uni['id_unidad'] === (int) ($producto['id_unidad_base'] ?? 0)) {
+        $unidadActual = $uni;
+        break;
     }
 }
+$abreviatura = (string) ($unidadActual['abreviatura'] ?? '');
 
-$abreviatura = $unidadActual['abreviatura'] ?? '';
-
-// Convierte lo que devuelve el modelo (filas o mapa) en [id_atributo => valor].
-$mapaValores = function ($filas) {
+$mapaValores = static function (array $atributos): array {
     $mapa = [];
-
-    foreach (($filas ?? []) as $clave => $fila) {
-        if (is_array($fila) && isset($fila['id_atributo'])) {
-            $mapa[(int) $fila['id_atributo']] = (string) ($fila['valor'] ?? '');
-        } elseif (!is_array($fila)) {
-            $mapa[(int) $clave] = (string) $fila;
+    foreach ($atributos as $a) {
+        if (isset($a['id_atributo'])) {
+            $mapa[(int) $a['id_atributo']] = $a['valor'] ?? '';
         }
     }
-
     return $mapa;
 };
 
-// Campo HTML de una característica (ya escapado).
-$campoAtributo = function (array $atributo, string $nombreCampo, $valor) {
-    $tipo = strtolower((string) ($atributo['tipo_dato'] ?? 'texto'));
+$campoAtributo = static function (array $atributo, string $nombreCampo, $valor): string {
+    $tipo  = strtolower((string) ($atributo['tipo_dato'] ?? 'texto'));
     $valor = (string) ($valor ?? '');
-    $n = esc($nombreCampo);
-    $v = esc($valor);
+    $n     = esc($nombreCampo);
+    $v     = esc($valor);
 
     if ($tipo === 'numero') {
         $campo = '<input type="number" step="any" name="' . $n . '" value="' . $v . '">';
@@ -67,15 +60,12 @@ $campoAtributo = function (array $atributo, string $nombreCampo, $valor) {
     return '<div class="inv-campo"><label>' . esc($atributo['nombre_atributo']) . '</label>' . $campo . '</div>';
 };
 
-// Números para los inputs (punto decimal, sin ceros sobrantes).
-$decimal = function ($valor, int $dec) {
+$decimal = static function ($valor, int $dec): string {
     return rtrim(rtrim(number_format((float) $valor, $dec, '.', ''), '0'), '.') ?: '0';
 };
 
-// Separar presentaciones por variante.
 $presPorVariante = [];
-$presGenerales = [];
-
+$presGenerales   = [];
 foreach ($presentaciones as $p) {
     if ($p['id_variante'] === null || $p['id_variante'] === '') {
         $presGenerales[] = $p;
@@ -84,8 +74,7 @@ foreach ($presentaciones as $p) {
     }
 }
 
-// Fila de una presentación existente.
-$filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
+$filaPresentacion = static function (array $p, $ref) use ($abreviatura, $decimal): string {
     ob_start(); ?>
     <div class="inv-pres-fila" data-existente="1">
         <input type="hidden" name="id_presentacion[]" value="<?= esc($p['id_presentacion']) ?>">
@@ -109,8 +98,13 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
 
         <div class="inv-campo">
             <label>Precio de venta (Gs.)</label>
-            <input type="number" name="precio_venta[]" min="0" step="any"
-                   value="<?= esc($decimal($p['precio_venta'], 2)) ?>" required>
+            <input type="text"
+                   inputmode="numeric"
+                   name="precio_venta[]"
+                   data-moneda-gs
+                   data-min="0"
+                   value="<?= esc(formatear_input_gs($p['precio_venta'] ?? 0)) ?>"
+                   required>
         </div>
 
         <div class="inv-campo">
@@ -128,136 +122,112 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
         </div>
     </div>
     <?php
-    return ob_get_clean();
+    return (string) ob_get_clean();
 };
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($titulo) ?></title>
+<?= view('layouts/_head', ['titulo' => $titulo ?? 'Editar producto', 'extraCss' => ['assets/css/inventario.css']]) ?>
 
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-<body>
-
-<?= view('layouts/_barra_superior') ?>
-<?= view('layouts/_menu') ?>
-
-<main class="contenedor inv-pagina">
-
-    <div class="inv-encabezado">
+    <div class="encabezado-pagina">
         <div>
-            <span class="inv-etiqueta">INVENTARIO</span>
+            <span class="etiqueta-modulo">Inventario</span>
             <h1>Editar producto</h1>
-            <p class="inv-subtitulo-pagina"><?= esc($producto['nombre_producto']) ?></p>
+            <p>Actualizá el nombre, las características de cada variante, sus presentaciones o agregá variantes nuevas.</p>
         </div>
 
-        <div class="inv-acciones-cab">
-            <a href="<?= site_url('inventario/productos/ver/' . $idProducto) ?>" class="inv-btn">
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('inventario/productos/ver/' . $idProducto) ?>" class="btn-taller btn-taller-suave">
                 <i class="bi bi-eye"></i> Ver detalle
             </a>
-            <a href="<?= site_url('inventario/productos') ?>" class="inv-btn">
-                <i class="bi bi-arrow-left"></i> Volver al inventario
+            <a href="<?= base_url('inventario/productos') ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-arrow-left"></i> Volver
             </a>
         </div>
     </div>
 
-    <?php if (session()->getFlashdata('success')): ?>
-        <div class="inv-mensaje inv-mensaje-ok"><?= esc(session()->getFlashdata('success')) ?></div>
-    <?php endif; ?>
+    <?= view('layouts/_alertas') ?>
 
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
-    <?php endif; ?>
-
-    <form action="<?= site_url('inventario/productos/actualizar/' . $idProducto) ?>"
-          method="post"
-          id="formularioEditar">
-
+    <form action="<?= base_url('inventario/productos/actualizar/' . $idProducto) ?>" method="post" id="formularioEditar">
         <?= csrf_field() ?>
 
-        <!-- 1. DATOS DEL PRODUCTO -->
         <section class="inv-card">
             <div class="inv-card-cab">
                 <span class="inv-paso">1</span>
                 <div>
                     <h2>Datos del producto</h2>
-                    <p>La categoría y la unidad de control no se cambian para no alterar el stock ni el historial.</p>
+                    <p>La categoría y la unidad de control permanecen fijas para resguardar el historial de stock.</p>
                 </div>
             </div>
 
             <div class="inv-grid">
-
                 <div class="inv-campo">
                     <label for="nombre_producto">Nombre <span class="inv-obligatorio">*</span></label>
-                    <input type="text" id="nombre_producto" name="nombre_producto" maxlength="100"
-                           value="<?= esc(old('nombre_producto', $producto['nombre_producto'])) ?>" required>
+                    <input type="text"
+                           id="nombre_producto"
+                           name="nombre_producto"
+                           maxlength="100"
+                           value="<?= esc(old('nombre_producto', $producto['nombre_producto'] ?? '')) ?>"
+                           required>
                 </div>
 
                 <div class="inv-campo">
                     <label>Categoría</label>
-                    <input type="hidden" name="id_categoria" value="<?= esc($producto['id_categoria']) ?>">
+                    <input type="hidden" name="id_categoria" value="<?= esc($producto['id_categoria'] ?? '') ?>">
                     <div class="inv-solo-lectura">
                         <i class="bi bi-lock"></i>
-                        <?= esc($categoriaActual['nombre_categoria'] ?? ('#' . $producto['id_categoria'])) ?>
+                        <?= esc($categoriaActual['nombre_categoria'] ?? ('#' . ($producto['id_categoria'] ?? ''))) ?>
                     </div>
                 </div>
 
                 <div class="inv-campo">
                     <label>Unidad de control</label>
-                    <input type="hidden" name="id_unidad_base" value="<?= esc($producto['id_unidad_base']) ?>">
+                    <input type="hidden" name="id_unidad_base" value="<?= esc($producto['id_unidad_base'] ?? '') ?>">
                     <div class="inv-solo-lectura">
                         <i class="bi bi-lock"></i>
-                        <?= esc(($unidadActual['nombre_unidad'] ?? ('#' . $producto['id_unidad_base']))
+                        <?= esc(($unidadActual['nombre_unidad'] ?? ('#' . ($producto['id_unidad_base'] ?? '')))
                             . ($abreviatura !== '' ? ' (' . $abreviatura . ')' : '')) ?>
                     </div>
                 </div>
-
             </div>
         </section>
 
-        <!-- 2. VARIANTES Y PRESENTACIONES -->
         <section class="inv-card">
             <div class="inv-card-cab">
                 <span class="inv-paso">2</span>
                 <div>
                     <h2>Variantes y presentaciones</h2>
-                    <p>Modificá los datos y precios, o agregá presentaciones nuevas. Para agregar otra variante usá el formulario de más abajo.</p>
+                    <p>Editá precios o agregá presentaciones nuevas en cada variante existente.</p>
                 </div>
             </div>
 
             <?php foreach ($variantes as $indice => $variante): ?>
-
                 <?php
-                    $idVariante = (int) $variante['id_variante'];
-                    $valoresVariante = $mapaValores($variante['atributos'] ?? []);
-                    $nombreVariante = trim(implode(' · ', array_filter([
-                        $variante['nombre_marca'] ?? '',
-                        $variante['nombre_color'] ?? '',
-                    ])));
+                $idVariante      = (int) $variante['id_variante'];
+                $valoresVariante = $mapaValores($variante['atributos'] ?? []);
+                $nombreVariante  = trim(implode(' · ', array_filter([
+                    $variante['nombre_marca'] ?? '',
+                    $variante['nombre_color'] ?? '',
+                ])));
                 ?>
-
                 <article class="inv-variante" data-ref="<?= $idVariante ?>">
-
                     <div class="inv-variante-cab">
                         <strong class="inv-variante-titulo">
                             Variante <?= $indice + 1 ?><?= $nombreVariante !== '' ? ' — ' . esc($nombreVariante) : '' ?>
                         </strong>
-
                         <?php if (isset($variante['estado']) && (int) $variante['estado'] === 0): ?>
-                            <span class="inv-estado inv-estado-historico">Inactiva</span>
+                            <span class="estado-badge estado-neutro">Inactiva</span>
                         <?php endif; ?>
                     </div>
 
                     <div class="inv-grid">
                         <div class="inv-campo">
                             <label>Código (opcional)</label>
-                            <input type="text" maxlength="50"
+                            <input type="text"
+                                   maxlength="50"
                                    name="variantes[<?= $idVariante ?>][codigo_variante]"
                                    value="<?= esc($variante['codigo_variante'] ?? '') ?>">
                         </div>
@@ -290,7 +260,8 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
 
                         <div class="inv-campo">
                             <label>Descripción</label>
-                            <input type="text" maxlength="150"
+                            <input type="text"
+                                   maxlength="150"
                                    name="variantes[<?= $idVariante ?>][descripcion_variante]"
                                    value="<?= esc($variante['descripcion_variante'] ?? '') ?>">
                         </div>
@@ -312,8 +283,7 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
                     <div class="inv-pres-bloque">
                         <h4>Presentaciones y precios</h4>
                         <span class="inv-ayuda">
-                            "Equivale a" indica cuánto stock descuenta en la unidad de control
-                            (<?= esc($abreviatura) ?>).
+                            "Equivale a" indica cuánto stock descuenta en la unidad de control (<?= esc($abreviatura) ?>).
                         </span>
 
                         <div class="inv-pres-lista">
@@ -324,9 +294,7 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
 
                         <div class="inv-pres-chips"></div>
                     </div>
-
                 </article>
-
             <?php endforeach; ?>
 
             <?php if (!empty($presGenerales)): ?>
@@ -335,7 +303,7 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
                         <strong class="inv-variante-titulo">Presentaciones generales (sin variante)</strong>
                     </div>
 
-                    <div class="inv-pres-bloque" style="margin-top:0;padding-top:0;border-top:0;">
+                    <div class="inv-pres-bloque inv-pres-bloque-sin-borde">
                         <div class="inv-pres-lista">
                             <?php foreach ($presGenerales as $p): ?>
                                 <?= $filaPresentacion($p, '') ?>
@@ -347,42 +315,39 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
             <?php endif; ?>
 
             <?php if (empty($variantes)): ?>
-                <div class="inv-vacio">Este producto todavía no tiene variantes. Agregá una con el formulario de más abajo.</div>
+                <div class="inv-vacio">Este producto todavía no tiene variantes. Agregá una con el formulario inferior.</div>
             <?php endif; ?>
         </section>
 
         <div class="inv-barra-guardar">
-            <a href="<?= site_url('inventario/productos') ?>" class="inv-btn">Cancelar</a>
-            <button type="submit" class="inv-btn inv-btn-primario">
+            <a href="<?= base_url('inventario/productos') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+            <button type="submit" class="btn-taller btn-taller-primario">
                 <i class="bi bi-check-circle"></i> Guardar cambios
             </button>
         </div>
-
     </form>
 
-    <!-- AGREGAR OTRA VARIANTE -->
-    <section class="inv-card" style="margin-top:28px;">
+    <section class="inv-card mt-4">
         <div class="inv-card-cab">
             <span class="inv-paso"><i class="bi bi-plus-lg"></i></span>
             <div>
                 <h2>Agregar otra variante</h2>
-                <p>Se guarda por separado. Después podés cargarle sus presentaciones desde este formulario.</p>
+                <p>Se guarda por separado; luego podés cargarle sus presentaciones en la sección anterior.</p>
             </div>
         </div>
 
         <form action="<?= base_url('inventario/productos/variantes/agregar/' . $idProducto) ?>" method="post">
-
             <?= csrf_field() ?>
 
             <div class="inv-grid">
                 <div class="inv-campo">
-                    <label>Código (opcional)</label>
-                    <input type="text" name="codigo_variante" maxlength="50">
+                    <label for="nuevo_codigo">Código (opcional)</label>
+                    <input type="text" id="nuevo_codigo" name="codigo_variante" maxlength="50">
                 </div>
 
                 <div class="inv-campo">
-                    <label>Marca</label>
-                    <select name="id_marca">
+                    <label for="nuevo_marca">Marca</label>
+                    <select id="nuevo_marca" name="id_marca">
                         <option value="">Sin marca</option>
                         <?php foreach ($marcas as $marca): ?>
                             <option value="<?= esc($marca['id_marca']) ?>"><?= esc($marca['nombre_marca']) ?></option>
@@ -391,8 +356,8 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
                 </div>
 
                 <div class="inv-campo">
-                    <label>Color</label>
-                    <select name="id_color">
+                    <label for="nuevo_color">Color</label>
+                    <select id="nuevo_color" name="id_color">
                         <option value="">Sin color</option>
                         <?php foreach ($colores as $color): ?>
                             <option value="<?= esc($color['id_color']) ?>"><?= esc($color['nombre_color']) ?></option>
@@ -401,8 +366,8 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
                 </div>
 
                 <div class="inv-campo">
-                    <label>Descripción</label>
-                    <input type="text" name="descripcion_variante" maxlength="150">
+                    <label for="nuevo_desc">Descripción</label>
+                    <input type="text" id="nuevo_desc" name="descripcion_variante" maxlength="150">
                 </div>
 
                 <?php foreach ($atributosVariante as $atributo): ?>
@@ -414,43 +379,14 @@ $filaPresentacion = function (array $p, $ref) use ($abreviatura, $decimal) {
                 <?php endforeach; ?>
             </div>
 
-            <div style="margin-top:16px;">
-                <button type="submit" class="inv-btn inv-btn-primario">
+            <div class="barra-acciones-form">
+                <button type="submit" class="btn-taller btn-taller-primario">
                     <i class="bi bi-plus-circle"></i> Agregar variante
                 </button>
             </div>
-
         </form>
     </section>
 
-</main>
+    <script type="application/json" id="datos-producto"><?= json_encode(['abreviatura' => $abreviatura], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?></script>
 
-<script src="<?= base_url('assets/js/producto-form.js') ?>"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-
-    const ABREVIATURA = <?= json_encode(
-        $abreviatura,
-        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-    ) ?>;
-
-    const gestor = window.InvProducto.crearGestor({
-        conId: true,
-        obtenerAbrev: function () { return ABREVIATURA; }
-    });
-
-    gestor.actualizarTodo();
-
-    document.getElementById('formularioEditar').addEventListener('submit', function (evento) {
-        const error = gestor.validar(false);
-
-        if (error) {
-            evento.preventDefault();
-            alert(error);
-        }
-    });
-});
-</script>
-
-</body>
-</html>
+<?= view('layouts/_pie', ['extraJs' => ['assets/js/producto-form.js']]) ?>

@@ -4,10 +4,18 @@ namespace App\Models;
 
 use CodeIgniter\Model;
 
+/**
+ * Modelo de la tabla `detalle_venta`.
+ *
+ * Almacena cada línea de producto vendido, su variante, presentación,
+ * cantidad vendida, cantidad descontada en unidad base y precio aplicado.
+ */
 class DetalleVentaModel extends Model
 {
-    protected $table = 'detalle_venta';
-    protected $primaryKey = 'id_detalle_venta';
+    protected $table         = 'detalle_venta';
+    protected $primaryKey    = 'id_detalle_venta';
+    protected $returnType    = 'array';
+    protected $useTimestamps = false;
 
     protected $allowedFields = [
         'id_venta',
@@ -18,17 +26,17 @@ class DetalleVentaModel extends Model
         'cantidad_base',
         'precio',
         'porcentaje_descuento',
-        'monto_descuento'
+        'monto_descuento',
     ];
 
-    protected $returnType = 'array';
-
-    protected $useTimestamps = false;
-
     /**
-     * Obtiene los detalles de una venta.
+     * Obtiene los detalles de una venta con su producto, presentación y variante.
+     *
+     * @param int $idVenta Identificador de la venta.
+     *
+     * @return list<array<string, mixed>>
      */
-    public function obtenerPorVenta(int $idVenta)
+    public function obtenerPorVenta(int $idVenta): array
     {
         return $this->select(
                 'detalle_venta.*,

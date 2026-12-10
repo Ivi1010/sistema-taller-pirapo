@@ -12,6 +12,12 @@ use App\Models\ProductoVarianteModel;
 use App\Models\AtributoProductoModel;
 use App\Models\VarianteAtributoValorModel;
 
+/**
+ * Controlador de productos, variantes y presentaciones del inventario.
+ *
+ * Permite consultar existencias por variante, crear nuevos productos con sus
+ * variantes, atributos personalizados y presentaciones comerciales, además de editarlos.
+ */
 class ProductoController extends BaseController
 {
     protected $productoModel;
@@ -104,7 +110,7 @@ class ProductoController extends BaseController
             return null;
         }
 
-        if ($tipo === 'numero' && !is_numeric($valor)) {
+        if ($tipo === 'numero' && parsear_numero_decimal($valor) === null) {
             throw new \Exception(
                 'El valor de "' . $nombre . '" debe ser numérico.'
             );
@@ -753,20 +759,23 @@ class ProductoController extends BaseController
 
             foreach ($nombres as $i => $nombrePresentacion) {
                 $nombrePresentacion = trim((string) $nombrePresentacion);
-                $contenido = $contenidos[$i] ?? '';
-                $precio = $precios[$i] ?? '';
+                $contenidoRaw = $contenidos[$i] ?? '';
+                $precioRaw = $precios[$i] ?? '';
 
-                if ($nombrePresentacion === '' || $contenido === '' || $precio === '') {
+                if ($nombrePresentacion === '' || $contenidoRaw === '' || $precioRaw === '') {
                     throw new \Exception(
                         'Complete todos los datos de las presentaciones.'
                     );
                 }
 
-                if (!is_numeric($contenido) || (float) $contenido <= 0) {
+                $contenido = parsear_numero_decimal($contenidoRaw);
+                $precio = parsear_monto_gs($precioRaw);
+
+                if ($contenido === null || $contenido <= 0) {
                     throw new \Exception('El contenido debe ser mayor que cero.');
                 }
 
-                if (!is_numeric($precio) || (float) $precio < 0) {
+                if ($precio === null || $precio < 0) {
                     throw new \Exception('El precio de venta no es válido.');
                 }
 
@@ -1590,22 +1599,25 @@ class ProductoController extends BaseController
 
             foreach ($nombres as $i => $nombrePresentacion) {
                 $nombrePresentacion = trim((string) $nombrePresentacion);
-                $contenido = $contenidos[$i] ?? '';
-                $precio = $precios[$i] ?? '';
+                $contenidoRaw = $contenidos[$i] ?? '';
+                $precioRaw = $precios[$i] ?? '';
                 $idPresentacion = $idsPresentacion[$i] ?? null;
                 $idVariante = $idsVariantesPresentacion[$i] ?? '';
 
-                if ($nombrePresentacion === '' || $contenido === '' || $precio === '') {
+                if ($nombrePresentacion === '' || $contenidoRaw === '' || $precioRaw === '') {
                     throw new \Exception(
                         'Complete todos los datos de las presentaciones.'
                     );
                 }
 
-                if (!is_numeric($contenido) || (float) $contenido <= 0) {
+                $contenido = parsear_numero_decimal($contenidoRaw);
+                $precio = parsear_monto_gs($precioRaw);
+
+                if ($contenido === null || $contenido <= 0) {
                     throw new \Exception('El contenido debe ser mayor que cero.');
                 }
 
-                if (!is_numeric($precio) || (float) $precio < 0) {
+                if ($precio === null || $precio < 0) {
                     throw new \Exception('El precio de venta no es válido.');
                 }
 

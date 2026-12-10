@@ -4,10 +4,19 @@ namespace App\Models;
 
 use CodeIgniter\Model;
 
+/**
+ * Modelo de la tabla `detalle_compra`.
+ *
+ * Almacena cada línea de producto adquirido en una compra, incluyendo su
+ * variante, presentación, cantidad comprada, cantidad convertida a unidad base
+ * y precio unitario de compra.
+ */
 class DetalleCompraModel extends Model
 {
-    protected $table = 'detalle_compra';
-    protected $primaryKey = 'id_detalle_compra';
+    protected $table         = 'detalle_compra';
+    protected $primaryKey    = 'id_detalle_compra';
+    protected $returnType    = 'array';
+    protected $useTimestamps = false;
 
     protected $allowedFields = [
         'id_compra',
@@ -16,17 +25,17 @@ class DetalleCompraModel extends Model
         'id_presentacion',
         'cantidad',
         'cantidad_base',
-        'precio'
+        'precio',
     ];
 
-    protected $returnType = 'array';
-
-    protected $useTimestamps = false;
-
     /**
-     * Obtiene los detalles de una compra.
+     * Obtiene los detalles de una compra con los nombres de producto, presentación y variante.
+     *
+     * @param int $idCompra Identificador de la compra.
+     *
+     * @return list<array<string, mixed>>
      */
-    public function obtenerPorCompra(int $idCompra)
+    public function obtenerPorCompra(int $idCompra): array
     {
         return $this->select(
                 'detalle_compra.*,

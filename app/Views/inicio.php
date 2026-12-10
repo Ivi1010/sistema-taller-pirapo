@@ -1,416 +1,171 @@
 <?php
-// =====================================================
-// Identificar rol de usuario
-// =====================================================
-$rolAcceso = session()->get('rol');
+$nombreUsuario      = (string) (session()->get('nombre_usuario') ?? 'Usuario');
+$rolUsuario         = (string) (session()->get('rol') ?? '');
+$esAdmin            = ($rolUsuario === 'Administrador');
+$esEncargadaAlumnas = ($rolUsuario === 'Encargada de Alumnas');
+$esEncargadaVentas  = ($rolUsuario === 'Encargada de Ventas');
 
-$esAdministrador = $rolAcceso === 'Administrador';
-$esAyudante = $rolAcceso === 'Ayudante';
-$cantidadModulos = $esAdministrador ? 8 : 6;
+$descripcionHero = 'Panel central para organizar alumnas, mensualidades, inventario de insumos, compras, ventas, finanzas municipales y reportes del taller.';
+if ($esEncargadaAlumnas) {
+    $descripcionHero = 'Panel de gestión para registrar alumnas, asignar su nivel de curso, controlar mensualidades y consultar reportes de formación.';
+} elseif ($esEncargadaVentas) {
+    $descripcionHero = 'Panel comercial para registrar ventas de materiales, consultar existencias y precios de productos, administrar clientes y gestionar cuentas por cobrar.';
+}
 ?>
+<?= view('layouts/_head', ['titulo' => 'Inicio']) ?>
 
-<!DOCTYPE html>
-<html lang="es">
-
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Inicio | Taller de Confección Municipal de Pirapó</title>
-
-    <!-- Bootstrap 5.3.3 -->
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet">
-
-    <!-- Bootstrap Icons -->
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-        rel="stylesheet">
-
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
-        rel="stylesheet">
-
-    <!-- CSS global del sistema -->
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-</head>
-
-
-<body>
+<body class="con-layout">
+<div class="taller-layout">
     <?= view('layouts/_menu') ?>
     <?= view('layouts/_barra_superior') ?>
 
-    <!-- FONDO PARA EL MENÚ MÓVIL -->
-    <div class="fondo-menu" id="fondoMenu"></div>
+    <?= view('layouts/_alertas') ?>
 
-    <!-- ==================================
-         CONTENIDO PRINCIPAL
-    ================================== -->
+    <section class="bienvenida-hero">
+        <div class="bienvenida-texto">
+            <span class="etiqueta-hero">Taller de Confección Pirapó</span>
+            <h1>Bienvenida, <?= esc($nombreUsuario) ?></h1>
+            <p><?= esc($descripcionHero) ?></p>
+        </div>
+        <div class="bienvenida-rol">
+            <span class="badge-rol-hero">
+                <i class="bi bi-person-badge"></i>
+                Rol activo: <strong><?= esc($rolUsuario !== '' ? $rolUsuario : 'Usuario') ?></strong>
+            </span>
+        </div>
+    </section>
 
-    <div class="contenido-principal">
+    <section aria-label="Accesos rápidos a módulos">
+        <div class="encabezado-seccion">
+            <h2>Módulos del sistema</h2>
+            <p>Seleccioná el área en la que querés trabajar.</p>
+        </div>
 
-        <!-- BIENVENIDA -->
-
-        <section class="bienvenida">
-
-            <div class="bienvenida-contenido">
-
-                <span class="bienvenida-etiqueta">
-                    <i class="bi bi-stars"></i>
-                    Sistema administrativo
-                </span>
-
-                <h2>¡Bienvenida!</h2>
-
-                <p>
-                    Bienvenida al sistema de gestión administrativa
-                    del <span class="bienvenida-nombre">
-                        Taller de Confección Municipal de Pirapó
-                    </span>.
-                    <br>
-                    Seleccione un módulo para comenzar a trabajar.
-                </p>
-
-            </div>
-
-            <i class="bi bi-scissors detalle-textil" aria-hidden="true"></i>
-
-        </section>
-
-        <!-- MÓDULOS -->
-
-        <main class="seccion-modulos">
-
-            <div class="seccion-encabezado">
-
-                <div>
-                    <div class="seccion-etiqueta">
-                        Organización y gestión
+        <div class="grid-modulos">
+            <?php if ($esAdmin || $esEncargadaAlumnas): ?>
+                <a href="<?= base_url('personas') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-people"></i></div>
+                    <div class="modulo-detalle">
+                        <h3><?= $esAdmin ? 'Personas y Niveles' : 'Alumnas y Niveles' ?></h3>
+                        <p><?= $esAdmin ? 'Alumnas, proveedores, clientes, contactos y niveles de curso del taller.' : 'Registro de alumnas y administración de niveles de curso disponibles.' ?></p>
                     </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
 
-                    <h3>Módulos del sistema</h3>
+                <a href="<?= base_url('mensualidades') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-calendar2-check"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Mensualidades</h3>
+                        <p>Control de cuotas mensuales, estados de cuenta y registro de pagos.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+            <?php endif; ?>
 
+            <?php if ($esEncargadaVentas): ?>
+                <a href="<?= base_url('personas') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-people"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Clientes</h3>
+                        <p>Registro y consulta de clientes para la venta de materiales del taller.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+
+                <a href="<?= base_url('inventario/productos') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-box-seam"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Productos y precios</h3>
+                        <p>Consulta de telas, hilos, variantes disponibles, stock y precios de venta.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+
+                <a href="<?= base_url('ventas') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-receipt-cutoff"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Ventas de materiales</h3>
+                        <p>Registro de ventas al contado o a crédito con descuento automático de stock.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+
+                <a href="<?= base_url('finanzas/cuentas-por-cobrar') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-cash-coin"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Cuentas por cobrar</h3>
+                        <p>Seguimiento de saldos pendientes y registro de cobros por ventas a crédito.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+            <?php endif; ?>
+
+            <?php if ($esAdmin): ?>
+                <a href="<?= base_url('inventario') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-box-seam"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Inventario</h3>
+                        <p>Telas, hilos, insumos, variantes, presentaciones y movimientos de stock.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+
+                <a href="<?= base_url('compras') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-bag-plus"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Compras</h3>
+                        <p>Adquisición de insumos, pagos a proveedores y saldos pendientes.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+
+                <a href="<?= base_url('ventas') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-receipt-cutoff"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Ventas</h3>
+                        <p>Registro de ventas de materiales, contado o a crédito con descuento automático de stock.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+
+                <a href="<?= base_url('finanzas') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-wallet2"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Finanzas</h3>
+                        <p>Balance general, aportes municipales, gastos y cuentas por cobrar.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+            <?php endif; ?>
+
+            <a href="<?= base_url('reportes') ?>" class="modulo-card">
+                <div class="modulo-icono"><i class="bi bi-bar-chart-line"></i></div>
+                <div class="modulo-detalle">
+                    <h3>Reportes</h3>
                     <p>
-                        Acceda a las funciones administrativas del taller.
+                        <?php if ($esEncargadaAlumnas): ?>
+                            Informes listos para imprimir sobre alumnas y estado de mensualidades.
+                        <?php elseif ($esEncargadaVentas): ?>
+                            Informes listos para imprimir sobre ventas de materiales y stock disponible.
+                        <?php else: ?>
+                            Informes listos para imprimir sobre alumnas, mensualidades, inventario y movimientos.
+                        <?php endif; ?>
                     </p>
                 </div>
-
-                <span class="modulo-contador">
-                    <?= sprintf('%02d', $cantidadModulos) ?> MÓDULOS
-                </span>
-
-            </div>
-
-            <div class="row g-4">
-
-                <!-- INVENTARIO -->
-
-<div class="col-12 col-sm-6 col-xl-4">
-                    <article class="modulo-card inventario">
-
-                        <div class="modulo-superior">
-
-                            <div class="modulo-icono">
-                                <i class="bi bi-box-seam"></i>
-                            </div>
-
-                            <span class="modulo-numero">01</span>
-
-                        </div>
-
-                        <h4>Inventario</h4>
-
-<p>
-    <?php if ($esAdministrador): ?>
-        Administre los productos, las categorías y controle
-        las existencias disponibles del taller.
-    <?php else: ?>
-        Consulte los productos, las categorías y las existencias
-        disponibles del inventario.
-    <?php endif; ?>
-</p>
-
-                        <a
-                              href="<?= base_url('inventario/productos') ?>"
-                                class="modulo-boton">
-
-                            <span>Ingresar al módulo</span>
-
-                            <i class="bi bi-arrow-right"></i>
-
-                        </a>
-
-                    </article>
-
-                </div>
-
-                <!-- PERSONAS -->
-
-<div class="col-12 col-sm-6 col-xl-4">
-                    <article class="modulo-card personas">
-
-                        <div class="modulo-superior">
-
-                            <div class="modulo-icono">
-                                <i class="bi bi-people"></i>
-                            </div>
-
-                            <span class="modulo-numero">02</span>
-
-                        </div>
-
-                        <h4>Personas</h4>
-
-                        <p>
-                            Gestione los datos de las alumnas,
-                            sus inscripciones y la información registrada.
-                        </p>
-
-                        <a
-                            href="<?= base_url('personas') ?>"
-                            class="modulo-boton">
-
-                            <span>Ingresar al módulo</span>
-
-                            <i class="bi bi-arrow-right"></i>
-
-                        </a>
-
-                    </article>
-
-                </div>
-
-<!-- CURSOS -->
-
-<div class="col-12 col-sm-6 col-xl-4">
-    <article class="modulo-card personas">
-
-        <div class="modulo-superior">
-            <div class="modulo-icono">
-                <i class="bi bi-journal-bookmark"></i>
-            </div>
-
-            <span class="modulo-numero">03</span>
-        </div>
-
-        <h4>Cursos</h4>
-
-        <p>
-            Consulte los cursos disponibles y la información
-            relacionada con las actividades del taller.
-        </p>
-
-        <a href="<?= base_url('cursos') ?>" class="modulo-boton">
-            <span>Ingresar al módulo</span>
-            <i class="bi bi-arrow-right"></i>
-        </a>
-
-    </article>
-</div>
-
-                
-<!-- MENSUALIDADES -->
-
-<div class="col-12 col-sm-6 col-xl-4">
-
-    <article class="modulo-card mensualidades">
-
-        <div class="modulo-superior">
-
-            <div class="modulo-icono">
-                <i class="bi bi-calendar-check"></i>
-            </div>
-
-            <span class="modulo-numero">04</span>
-
-            </div>
-
-            <h4>Mensualidades</h4>
-
-<p>
-    <?php if ($esAdministrador): ?>
-        Registre y consulte los pagos mensuales de las alumnas,
-        controle las cuotas pendientes y el estado de cada mensualidad.
-    <?php else: ?>
-        Consulte los pagos mensuales, las cuotas pendientes
-        y el estado de las mensualidades de las alumnas.
-    <?php endif; ?>
-</p>
-
-            <a
-                href="<?= base_url('mensualidades') ?>"
-                class="modulo-boton">
-
-                <span>Ingresar al módulo</span>
-
-                <i class="bi bi-arrow-right"></i>
-
+                <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
             </a>
 
-        </article>
-
-</div>
-
-<!-- CUENTAS POR COBRAR -->
-
-<div class="col-12 col-sm-6 col-xl-4">
-    <article class="modulo-card finanzas">
-
-        <div class="modulo-superior">
-            <div class="modulo-icono">
-                <i class="bi bi-wallet2"></i>
-            </div>
-
-            <span class="modulo-numero">05</span>
+            <?php if ($esAdmin): ?>
+                <a href="<?= base_url('usuarios') ?>" class="modulo-card">
+                    <div class="modulo-icono"><i class="bi bi-shield-lock"></i></div>
+                    <div class="modulo-detalle">
+                        <h3>Usuarios</h3>
+                        <p>Administración de cuentas de acceso, roles y contraseñas.</p>
+                    </div>
+                    <span class="modulo-flecha"><i class="bi bi-arrow-right"></i></span>
+                </a>
+            <?php endif; ?>
         </div>
+    </section>
 
-        <h4>Cuentas por cobrar</h4>
-
-        <p>
-            Consulte las cuentas pendientes y los saldos
-            que se encuentran registrados.
-        </p>
-
-        <a href="<?= base_url('finanzas/cuentas-por-cobrar') ?>"
-           class="modulo-boton">
-            <span>Ingresar al módulo</span>
-            <i class="bi bi-arrow-right"></i>
-        </a>
-
-    </article>
-</div>
-
-<!-- USUARIOS: SOLO ADMINISTRADOR -->
-
-<?php if ($esAdministrador): ?>
-
-<div class="col-12 col-sm-6 col-xl-4">
-    <article class="modulo-card personas">
-
-        <div class="modulo-superior">
-            <div class="modulo-icono">
-                <i class="bi bi-person-lock"></i>
-            </div>
-
-            <span class="modulo-numero">06</span>
-        </div>
-
-        <h4>Usuarios</h4>
-
-        <p>
-            Administre las cuentas de acceso, los roles
-            y los permisos de los usuarios del sistema.
-        </p>
-
-        <a href="<?= base_url('usuarios') ?>" class="modulo-boton">
-            <span>Ingresar al módulo</span>
-            <i class="bi bi-arrow-right"></i>
-        </a>
-
-    </article>
-</div>
-
-<?php endif; ?>
-
-
-                <!-- FINANZAS -->
-<?php if ($esAdministrador): ?>
-<div class="col-12 col-sm-6 col-xl-4">
-                    <article class="modulo-card finanzas">
-
-                        <div class="modulo-superior">
-
-                            <div class="modulo-icono">
-                                <i class="bi bi-cash-coin"></i>
-                            </div>
-
-                            <span class="modulo-numero">07</span>
-
-                        </div>
-
-                        <h4>Finanzas</h4>
-
-                        <p>
-                            Controle los pagos, las mensualidades,
-                            las ventas, las deudas, los aportes y los gastos.
-                        </p>
-
-                        <a
-                            href="<?= base_url('finanzas') ?>"
-                            class="modulo-boton">
-
-                            <span>Ingresar al módulo</span>
-
-                            <i class="bi bi-arrow-right"></i>
-
-                        </a>
-
-                    </article>
-
-                </div>
-<?php endif; ?>
-                <!-- REPORTES -->
-
-<div class="col-12 col-sm-6 col-xl-4">
-                    <article class="modulo-card reportes">
-
-                        <div class="modulo-superior">
-
-                            <div class="modulo-icono">
-                                <i class="bi bi-bar-chart-line"></i>
-                            </div>
-
-                            <span class="modulo-numero">08</span>
-
-                        </div>
-
-                        <h4>Reportes</h4>
-
-                        <p>
-                            Consulte informes para conocer la información
-                            registrada en los diferentes módulos.
-                        </p>
-
-                        <a
-                            href="<?= base_url('reportes') ?>"
-                            class="modulo-boton">
-
-                            <span>Ingresar al módulo</span>
-
-                            <i class="bi bi-arrow-right"></i>
-
-                        </a>
-
-                    </article>
-
-                </div>
-
-            </div>
-
-        </main>
-
-        <!-- PIE DE PÁGINA -->
-
-        <footer class="pie-pagina">
-
-            <div class="pie-marca">
-                <i class="bi bi-scissors"></i>
-                Taller de Confección Municipal de Pirapó
-            </div>
-
-            <div>
-                Sistema de Gestión Administrativa
-            </div>
-
-        </footer>
-
-    </div>
-</body>
-
-</html>
+<?= view('layouts/_pie') ?>

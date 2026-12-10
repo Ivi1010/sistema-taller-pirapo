@@ -4,22 +4,31 @@ namespace App\Models;
 
 use CodeIgniter\Model;
 
+/**
+ * Modelo de la tabla `producto`.
+ *
+ * Gestiona los materiales e insumos generales del taller junto con su categoría
+ * y su unidad base de control de inventario.
+ */
 class ProductoModel extends Model
 {
-    protected $table = 'producto';
-    protected $primaryKey = 'id_producto';
+    protected $table         = 'producto';
+    protected $primaryKey    = 'id_producto';
+    protected $returnType    = 'array';
+    protected $useTimestamps = false;
 
     protected $allowedFields = [
         'id_categoria',
         'id_unidad_base',
-        'nombre_producto'
+        'nombre_producto',
     ];
 
-    protected $returnType = 'array';
-
-    protected $useTimestamps = false;
-
-    public function obtenerProductos()
+    /**
+     * Obtiene todos los productos con el nombre de su categoría y unidad de medida base.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function obtenerProductos(): array
     {
         return $this->select(
                 'producto.*,
@@ -39,7 +48,14 @@ class ProductoModel extends Model
             ->findAll();
     }
 
-    public function obtenerPorId(int $id)
+    /**
+     * Obtiene un producto específico con su categoría y unidad base.
+     *
+     * @param int $id Identificador del producto.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function obtenerPorId(int $id): ?array
     {
         return $this->select(
                 'producto.*,

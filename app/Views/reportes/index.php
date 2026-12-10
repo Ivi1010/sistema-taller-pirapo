@@ -1,1287 +1,579 @@
 <?php
-
-$datosReporte = $datosReporte ?? [];
 $tiposReportes = $tiposReportes ?? [];
-$tipoReporte = $tipoReporte ?? '';
-$tituloReporte = $tituloReporte ?? 'Reporte';
+$tipoReporte   = (string) ($tipoReporte ?? '');
+$tituloReporte = (string) ($tituloReporte ?? 'Seleccione un reporte');
+$datosReporte  = $datosReporte ?? [];
 
-$normalizarFila = static function ($fila) {
-    if (is_object($fila)) {
-        return get_object_vars($fila);
-    }
-
-    if (is_array($fila)) {
-        return $fila;
-    }
-
-    return ['valor' => $fila];
-};
-
-$etiquetaCampo = static function ($campo) {
-    $etiquetas = [
-        'alumnasPorCurso' => 'Alumnas por curso',
-        'valorPorCategoria' => 'Valor del inventario por categoría',
-        'total_personas' => 'Total de personas',
-        'total_alumnas' => 'Total de alumnas',
-        'total_compras' => 'Total de compras',
-        'total_ventas' => 'Total de ventas',
-        'total_recaudado' => 'Total recaudado',
-        'total_cobrado' => 'Total cobrado',
-        'saldo_pendiente' => 'Saldo pendiente',
-        'valor_inventario' => 'Valor del inventario',
-        'productos_sin_costo' => 'Productos sin costo registrado',
-        'costo_total_compras' => 'Costo total de compras',
-        'mensualidades_pagadas' => 'Mensualidades pagadas',
-        'mensualidades_pendientes' => 'Mensualidades pendientes',
-        'mensualidades_vencidas' => 'Mensualidades vencidas',
-        'productos_comprados' => 'Productos comprados',
-        'ventas_pagadas' => 'Ventas pagadas',
-        'ventas_parciales' => 'Ventas parciales',
-        'ventas_pendientes' => 'Ventas pendientes',
-        'compras_pagadas' => 'Compras pagadas',
-        'compras_parciales' => 'Compras parciales',
-        'compras_pendientes' => 'Compras pendientes',
+// Preparar datos opcionales para graficos en Reportes
+$configGraficos = [];
+if ($tipoReporte === 'personas' && !empty($datosReporte['alumnasPorCurso'])) {
+    $configGraficos['reporteBarra'] = [
+        'etiquetas' => array_column($datosReporte['alumnasPorCurso'], 'nombre_curso'),
+        'esMoneda'  => false,
+        'datasets'  => [[
+            'label'           => 'Alumnas activas',
+            'data'            => array_map(static fn ($r) => (int) ($r['alumnas_activas'] ?? $r['total_alumnas'] ?? 0), $datosReporte['alumnasPorCurso']),
+            'backgroundColor' => 'rgba(255, 92, 147, 0.88)',
+            'borderRadius'    => 6,
+        ]],
     ];
-
-    return $etiquetas[$campo] ?? ucfirst(str_replace('_', ' ', $campo));
-};
-
-$mostrarValor = static function ($valor, $campo = '') {
-
-    if ($valor === null || $valor === '') {
-        return '—';
-    }
-
-    if (is_bool($valor)) {
-        return $valor ? 'Sí' : 'No';
-    }
-
-    if (is_array($valor) || is_object($valor)) {
-        return json_encode($valor, JSON_UNESCAPED_UNICODE);
-    }
-
-    $camposMonetarios = [
-        'monto',
-        'monto_total',
-        'total',
-        'total_pagado',
-        'total_recaudado',
-        'saldo_pendiente',
-        'total_abonado',
-        'total_cobrado',
-        'costo_total_compras',
-        'valor_inventario',
-        'valor_total_inventario',
-        'precio',
-        'precio_compra',
-        'precio_venta',
-        'subtotal',
+} elseif ($tipoReporte === 'mensualidades' && !empty($datosReporte['recaudacion'])) {
+    $configGraficos['reporteBarra'] = [
+        'etiquetas' => array_column($datosReporte['recaudacion'], 'mes'),
+        'esMoneda'  => true,
+        'datasets'  => [[
+            'label'           => 'Recaudado (Gs.)',
+            'data'            => array_map(static fn ($r) => (float) ($r['total_recaudado'] ?? 0), $datosReporte['recaudacion']),
+            'backgroundColor' => 'rgba(94, 234, 212, 0.80)',
+            'borderRadius'    => 6,
+        ]],
     ];
-
-    if (in_array($campo, $camposMonetarios, true) && is_numeric($valor)) {
-        return 'Gs. ' . number_format((float) $valor, 0, ',', '.');
-    }
-
-    $camposCantidad = [
-        'stock_actual',
-        'cantidad',
-        'cantidad_comprada',
-        'cantidad_ingresada',
-        'cantidad_vendida',
-        'cantidad_disponible',
-        'factor_conversion',
+} elseif ($tipoReporte === 'inventario' && !empty($datosReporte['valorPorCategoria'])) {
+    $configGraficos['reporteTorta'] = [
+        'etiquetas' => array_column($datosReporte['valorPorCategoria'], 'nombre_categoria'),
+        'valores'   => array_map(static fn ($r) => (float) ($r['valor_inventario'] ?? 0), $datosReporte['valorPorCategoria']),
     ];
-
-    if (in_array($campo, $camposCantidad, true) && is_numeric($valor)) {
-        return rtrim(
-            rtrim(number_format((float) $valor, 2, ',', '.'), '0'),
-            ','
-        );
-    }
-
-    $camposDecimales = [
-        'costo_promedio',
-        'costo_unitario',
-        'precio_promedio',
-    ];
-
-    if (in_array($campo, $camposDecimales, true) && is_numeric($valor)) {
-        return 'Gs. ' . number_format((float) $valor, 2, ',', '.');
-    }
-
-    $camposContadores = [
-        'cantidad_personas',
-        'cantidad_alumnas',
-        'total_registros',
-        'cantidad_productos',
-    ];
-
-    if (in_array($campo, $camposContadores, true) && is_numeric($valor)) {
-        return number_format((float) $valor, 0, ',', '.');
-    }
-
-    return (string) $valor;
-};
-
-// --------------------------------------------------
-// PREPARACIÓN DE DATOS PARA LOS GRÁFICOS
-// --------------------------------------------------
-
-$normalizarColeccion = static function ($coleccion) use ($normalizarFila) {
-    if (!is_array($coleccion)) {
-        return [];
-    }
-
-    return array_map($normalizarFila, $coleccion);
-};
-
-$obtenerNumero = static function ($datos, $claves) {
-    foreach ($claves as $clave) {
-        if (isset($datos[$clave]) && is_numeric($datos[$clave])) {
-            return (float) $datos[$clave];
-        }
-    }
-
-    return 0;
-};
-
-$resumenGrafico = $datosReporte['resumen'] ?? [];
-
-if (is_object($resumenGrafico)) {
-    $resumenGrafico = get_object_vars($resumenGrafico);
 }
-
-if (!is_array($resumenGrafico)) {
-    $resumenGrafico = [];
-}
-
-// Personas: alumnas por curso.
-$filasCursos = $normalizarColeccion(
-    $datosReporte['alumnasPorCurso'] ?? []
-);
-
-$graficoPersonas = [
-    'labels' => [],
-    'valores' => []
-];
-
-foreach ($filasCursos as $fila) {
-    $graficoPersonas['labels'][] =
-        $fila['nombre_curso'] ?? 'Curso sin nombre';
-
-    $graficoPersonas['valores'][] =
-        (int) ($fila['total_alumnas'] ?? 0);
-}
-
-// Mensualidades: distribución por estado.
-$graficoMensualidades = [
-    'labels' => ['Pagadas', 'Pendientes', 'Vencidas'],
-    'valores' => [
-        $obtenerNumero($resumenGrafico, ['cuotas_pagadas', 'mensualidades_pagadas']),
-        $obtenerNumero($resumenGrafico, ['cuotas_pendientes', 'mensualidades_pendientes']),
-        $obtenerNumero($resumenGrafico, ['cuotas_vencidas', 'mensualidades_vencidas'])
-    ]
-];
-
-// Mensualidades: recaudación por mes.
-$filasRecaudacion = $normalizarColeccion(
-    $datosReporte['recaudacion'] ?? []
-);
-
-$graficoRecaudacion = [
-    'labels' => [],
-    'valores' => []
-];
-
-foreach ($filasRecaudacion as $fila) {
-    $graficoRecaudacion['labels'][] =
-        $fila['mes'] ?? 'Sin mes';
-
-    $graficoRecaudacion['valores'][] =
-        (float) ($fila['total_recaudado'] ?? 0);
-}
-
-// Inventario: valor por categoría.
-$filasCategorias = $normalizarColeccion(
-    $datosReporte['valorPorCategoria'] ?? []
-);
-
-$graficoInventario = [
-    'labels' => [],
-    'valores' => []
-];
-
-foreach ($filasCategorias as $fila) {
-    $graficoInventario['labels'][] =
-        $fila['nombre_categoria'] ?? 'Sin categoría';
-
-    $graficoInventario['valores'][] =
-        (float) ($fila['valor_inventario'] ?? 0);
-}
-
-// Compras: distribución por estado.
-$graficoCompras = [
-    'labels' => ['Pagadas', 'Parciales', 'Pendientes'],
-    'valores' => [
-        $obtenerNumero($resumenGrafico, ['compras_pagadas']),
-        $obtenerNumero($resumenGrafico, ['compras_parciales']),
-        $obtenerNumero($resumenGrafico, ['compras_pendientes'])
-    ]
-];
-
-// Ventas: distribución por estado.
-$graficoVentas = [
-    'labels' => ['Pagadas', 'Parciales', 'Pendientes'],
-    'valores' => [
-        $obtenerNumero($resumenGrafico, ['ventas_pagadas']),
-        $obtenerNumero($resumenGrafico, ['ventas_parciales']),
-        $obtenerNumero($resumenGrafico, ['ventas_pendientes'])
-    ]
-];
-
 ?>
+<?= view('layouts/_head', ['titulo' => 'Reportes']) ?>
 
-<!DOCTYPE html>
-<html lang="es">
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Reportes | Taller de Confección Municipal de Pirapó</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-</head>
-
-<body class="pagina-reportes">
-        <?= view('layouts/_menu') ?>
-
-    <!-- MENÚ LATERAL -->
-    <aside class="sidebar" id="sidebar">
-
-        <div class="brand">
-            <div class="brand-icon">
-                <i class="bi bi-scissors"></i>
-            </div>
-
-            <div>
-                <div class="brand-name">Taller Municipal</div>
-                <span class="brand-subtitle">PIRAPÓ · SISTEMA DE GESTIÓN</span>
-            </div>
+    <div class="encabezado-pagina">
+        <div>
+            <span class="etiqueta-modulo">Finanzas y Reportes</span>
+            <h1>Centro de reportes</h1>
+            <p>Consultá informes consolidados del taller listos para analizar o imprimir.</p>
         </div>
 
-        <div class="menu-label">Menú principal</div>
-
-        <nav class="nav flex-column">
-
-            <a class="nav-link" href="<?= base_url('inicio') ?>">
-                <i class="bi bi-house-door"></i>
-                Inicio
-            </a>
-
-            <a class="nav-link" href="<?= base_url('inventario') ?>">
-                <i class="bi bi-box-seam"></i>
-                Inventario
-            </a>
-
-            <a class="nav-link" href="<?= base_url('personas') ?>">
-                <i class="bi bi-people"></i>
-                Personas
-            </a>
-
-            <a class="nav-link" href="<?= base_url('mensualidades') ?>">
-                <i class="bi bi-calendar-check"></i>
-                Mensualidades
-            </a>
-
-            <a class="nav-link" href="<?= base_url('finanzas') ?>">
-                <i class="bi bi-wallet2"></i>
-                Finanzas
-            </a>
-
-            <a class="nav-link active" href="<?= base_url('reportes') ?>">
-                <i class="bi bi-file-earmark-bar-graph"></i>
-                Reportes
-            </a>
-
-        </nav>
-
-        <div class="sidebar-bottom">
-            <i class="bi bi-heart-fill me-1"></i>
-            Taller de Confección Municipal de Pirapó
-            <br>
-            Sistema de Gestión Administrativa
-        </div>
-
-    </aside>
-
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
-
-    <!-- CONTENIDO PRINCIPAL -->
-    <main class="main-content">
-
-        <!-- BARRA SUPERIOR -->
-        <header class="topbar">
-
-            <div class="d-flex align-items-center gap-3">
-
-                <button class="btn-menu" id="btnMenu" type="button" aria-label="Abrir menú">
-                    <i class="bi bi-list"></i>
+        <div class="acciones-encabezado">
+            <?php if ($tipoReporte !== ''): ?>
+                <button type="button" class="btn-taller btn-taller-primario" data-imprimir>
+                    <i class="bi bi-printer"></i> Imprimir reporte
                 </button>
+            <?php endif; ?>
+        </div>
+    </div>
 
-                <div class="breadcrumb-text">
-                    Inicio <i class="bi bi-chevron-right mx-1"></i>
-                    <strong>Reportes</strong>
-                </div>
+    <?= view('layouts/_alertas') ?>
 
-            </div>
-
-            <div class="user-info">
-
-                <div class="user-avatar">
-                    <i class="bi bi-person"></i>
-                </div>
-
-                <span class="user-name">
-                    <?= esc(session()->get('nombre_usuario') ?? 'Encargada') ?>
-                </span>
-
-                <a href="<?= base_url('logout') ?>"
-                   class="text-decoration-none text-secondary ms-2"
-                   title="Cerrar sesión"
-                   onclick="return confirm('¿Está segura de que desea cerrar sesión?')">
-                    <i class="bi bi-box-arrow-right fs-5"></i>
+    <section class="tarjeta-sistema mb-4 barra-no-imprimir">
+        <div class="grupo-pildoras" role="navigation" aria-label="Seleccionar tipo de reporte">
+            <?php foreach ($tiposReportes as $clave => $nombre): ?>
+                <a href="<?= base_url('reportes?tipo=' . urlencode($clave)) ?>"
+                   class="pildora-filtro <?= $tipoReporte === $clave ? 'activa' : '' ?>">
+                    <?= esc($nombre) ?>
                 </a>
-
-            </div>
-
-        </header>
-
-        <!-- PÁGINA -->
-        <section class="page-container">
-
-            <div class="page-heading">
-
-                <div>
-                    <div class="page-eyebrow">Consultas y documentos</div>
-
-                    <h1>Centro de reportes</h1>
-
-                    <p class="page-description">
-                        Consulte la información administrativa del taller mediante reportes
-                        organizados por área. Seleccione el tipo de reporte que desea visualizar
-                        y aplique los filtros disponibles para obtener los datos que necesita.
-                    </p>
-                </div>
-
-                <div class="date-chip">
-                    <i class="bi bi-calendar3"></i>
-                    <?= date('d/m/Y') ?>
-                </div>
-
-            </div>
-
-            <!-- AYUDA -->
-            <div class="help-banner">
-
-                <div class="help-icon">
-                    <i class="bi bi-lightbulb"></i>
-                </div>
-
-                <div>
-                    <strong>¿Cómo utilizar esta sección?</strong>
-
-                    <p>
-                        Elija una de las categorías para consultar sus registros.
-                        Dentro de cada reporte podrá utilizar filtros y, cuando corresponda,
-                        imprimir los resultados.
-                    </p>
-                </div>
-
-            </div>
-
-            <h2 class="section-heading">Reportes disponibles</h2>
-
-            <!-- SELECTOR DE REPORTES -->
-            <div class="report-selector">
-
-                <form action="<?= base_url('reportes') ?>" method="GET">
-
-                    <div class="row align-items-end g-3">
-
-                        <div class="col-md-8">
-
-                            <label for="tipo" class="form-label">
-                                <i class="bi bi-file-earmark-bar-graph me-1"></i>
-                                Tipo de reporte
-                            </label>
-
-                            <select name="tipo" id="tipo" class="form-select" required>
-
-                                <option value="">Seleccione una categoría</option>
-
-                                <?php foreach ($tiposReportes as $clave => $nombre): ?>
-
-                                    <option
-                                        value="<?= esc($clave) ?>"
-                                        <?= $tipoReporte === $clave ? 'selected' : '' ?>>
-                                        <?= esc($nombre) ?>
-                                    </option>
-
-                                <?php endforeach; ?>
-
-                            </select>
-
-                        </div>
-
-                        <div class="col-md-4">
-
-                            <button type="submit" class="btn btn-report w-100">
-                                <i class="bi bi-search me-2"></i>
-                                Consultar reporte
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                </form>
-
-            </div>
-
-            <!-- ÁREA DEL REPORTE -->
-            <div class="report-content">
-
-                <?php if ($tipoReporte === ''): ?>
-
-                    <div class="report-empty">
-
-                        <i class="bi bi-file-earmark-text"></i>
-
-                        <h2>Seleccione un reporte</h2>
-
-                        <p class="mb-0">
-                            Elija una categoría en el selector para consultar
-                            la información administrativa del taller.
-                        </p>
-
-                    </div>
-
-                <?php else: ?>
-
-                    <div class="mb-4">
-
-                        <div class="page-eyebrow">Reporte seleccionado</div>
-
-                        <h2><?= esc($tituloReporte) ?></h2>
-
-                        <p class="mb-0">
-                            Consulte los registros y la información correspondiente
-                            a esta categoría.
-                        </p>
-
-                    </div>
-
-                    <!-- FILTROS -->
-                    <form action="<?= base_url('reportes') ?>"
-                          method="GET"
-                          class="report-filters">
-
-                        <input type="hidden" name="tipo"
-                               value="<?= esc($tipoReporte) ?>">
-
-                        <div class="row g-3 align-items-end">
-
-                            <?php if ($tipoReporte === 'personas'): ?>
-
-                                <div class="col-md-3">
-                                    <label for="buscar">Buscar</label>
-                                    <input type="text"
-                                           name="buscar"
-                                           id="buscar"
-                                           class="form-control"
-                                           value="<?= esc($datosReporte['buscar'] ?? '') ?>"
-                                           placeholder="Nombre o documento">
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="rol">Rol</label>
-                                    <select name="rol" id="rol" class="form-select">
-                                        <option value="">Todos los roles</option>
-
-                                        <?php foreach (($datosReporte['roles'] ?? []) as $rol): ?>
-
-                                            <option
-                                                value="<?= esc($rol['id_rol'] ?? '') ?>"
-                                                <?= (string) ($datosReporte['rolSeleccionado'] ?? '') === (string) ($rol['id_rol'] ?? '') ? 'selected' : '' ?>>
-                                                <?= esc($rol['nombre_rol'] ?? '') ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="curso">Curso</label>
-                                    <select name="curso" id="curso" class="form-select">
-                                        <option value="">Todos los cursos</option>
-
-                                        <?php foreach (($datosReporte['cursos'] ?? []) as $curso): ?>
-
-                                            <option
-                                                value="<?= esc($curso['id_curso'] ?? '') ?>"
-                                                <?= (string) ($datosReporte['cursoSeleccionado'] ?? '') === (string) ($curso['id_curso'] ?? '') ? 'selected' : '' ?>>
-                                                <?= esc($curso['nombre_curso'] ?? '') ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="estado">Estado</label>
-                                    <select name="estado" id="estado" class="form-select">
-                                        <option value="">Todos los estados</option>
-
-                                        <?php foreach (($datosReporte['estados'] ?? []) as $estado): ?>
-
-                                            <?php
-                                            $valorEstado = is_array($estado)
-                                                ? ($estado['estado'] ?? $estado['nombre_estado'] ?? '')
-                                                : $estado;
-                                            ?>
-
-                                            <option
-                                                value="<?= esc($valorEstado) ?>"
-                                                <?= (string) ($datosReporte['estadoSeleccionado'] ?? '') === (string) $valorEstado ? 'selected' : '' ?>>
-                                                <?= esc($valorEstado) ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                            <?php elseif ($tipoReporte === 'mensualidades'): ?>
-
-                                <div class="col-md-3">
-                                    <label for="buscar">Buscar</label>
-                                    <input type="text"
-                                           name="buscar"
-                                           id="buscar"
-                                           class="form-control"
-                                           value="<?= esc($datosReporte['buscar'] ?? '') ?>"
-                                           placeholder="Buscar alumna">
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="anio">Año</label>
-                                    <select name="anio" id="anio" class="form-select">
-                                        <option value="">Todos los años</option>
-
-                                        <?php foreach (($datosReporte['anios'] ?? []) as $anio): ?>
-
-                                            <option
-                                                value="<?= esc($anio) ?>"
-                                                <?= (string) ($datosReporte['anioSeleccionado'] ?? '') === (string) $anio ? 'selected' : '' ?>>
-                                                <?= esc($anio) ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="mes">Mes</label>
-                                    <select name="mes" id="mes" class="form-select">
-                                        <option value="">Todos los meses</option>
-
-                                        <?php foreach (($datosReporte['meses'] ?? []) as $numero => $nombre): ?>
-
-                                            <option
-                                                value="<?= esc($numero) ?>"
-                                                <?= (string) ($datosReporte['mesSeleccionado'] ?? '') === (string) $numero ? 'selected' : '' ?>>
-                                                <?= esc($nombre) ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="estado">Estado</label>
-                                    <select name="estado" id="estado" class="form-select">
-                                        <option value="">Todos los estados</option>
-
-                                        <?php
-                                        $estadosMensualidad = [
-                                            'Pagada',
-                                            'Pendiente',
-                                            'Vencida'
-                                        ];
-                                        ?>
-
-                                        <?php foreach ($estadosMensualidad as $estado): ?>
-
-                                            <option
-                                                value="<?= esc($estado) ?>"
-                                                <?= ($datosReporte['estadoSeleccionado'] ?? '') === $estado ? 'selected' : '' ?>>
-                                                <?= esc($estado) ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                            <?php elseif ($tipoReporte === 'inventario'): ?>
-
-                                <div class="col-md-4">
-                                    <label for="buscar">Buscar</label>
-                                    <input type="text"
-                                           name="buscar"
-                                           id="buscar"
-                                           class="form-control"
-                                           value="<?= esc($datosReporte['buscar'] ?? '') ?>"
-                                           placeholder="Buscar producto">
-                                </div>
-
-                                <div class="col-md-4">
-                                    <label for="categoria">Categoría</label>
-                                    <select name="categoria" id="categoria" class="form-select">
-                                        <option value="">Todas las categorías</option>
-
-                                        <?php foreach (($datosReporte['categorias'] ?? []) as $categoria): ?>
-
-                                            <option
-                                                value="<?= esc($categoria['id_categoria'] ?? '') ?>"
-                                                <?= (string) ($datosReporte['categoriaSeleccionada'] ?? '') === (string) ($categoria['id_categoria'] ?? '') ? 'selected' : '' ?>>
-                                                <?= esc($categoria['nombre_categoria'] ?? '') ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                                <div class="col-md-4">
-                                    <label for="estado">Disponibilidad</label>
-                                    <select name="estado" id="estado" class="form-select">
-                                        <option value="">Todos los estados</option>
-
-                                        <?php
-                                        $estadosInventario = [
-                                            'Disponible',
-                                            'Stock bajo',
-                                            'Sin stock'
-                                        ];
-                                        ?>
-
-                                        <?php foreach ($estadosInventario as $estado): ?>
-
-                                            <option
-                                                value="<?= esc($estado) ?>"
-                                                <?= ($datosReporte['estadoSeleccionado'] ?? '') === $estado ? 'selected' : '' ?>>
-                                                <?= esc($estado) ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                            <?php elseif ($tipoReporte === 'compras' || $tipoReporte === 'ventas'): ?>
-
-                                <div class="col-md-3">
-                                    <label for="buscar">Buscar</label>
-                                    <input type="text"
-                                           name="buscar"
-                                           id="buscar"
-                                           class="form-control"
-                                           value="<?= esc($datosReporte['buscar'] ?? '') ?>"
-                                           placeholder="<?= $tipoReporte === 'compras' ? 'Buscar proveedor' : 'Buscar cliente' ?>">
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="desde">Desde</label>
-                                    <input type="date"
-                                           name="desde"
-                                           id="desde"
-                                           class="form-control"
-                                           value="<?= esc($datosReporte['desde'] ?? '') ?>">
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="hasta">Hasta</label>
-                                    <input type="date"
-                                           name="hasta"
-                                           id="hasta"
-                                           class="form-control"
-                                           value="<?= esc($datosReporte['hasta'] ?? '') ?>">
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="estado">Estado</label>
-                                    <select name="estado" id="estado" class="form-select">
-                                        <option value="">Todos los estados</option>
-
-                                        <?php
-                                        $estadosOperaciones = [
-                                            'Pagada',
-                                            'Parcial',
-                                            'Pendiente'
-                                        ];
-                                        ?>
-
-                                        <?php foreach ($estadosOperaciones as $estado): ?>
-
-                                            <option
-                                                value="<?= esc($estado) ?>"
-                                                <?= ($datosReporte['estadoSeleccionado'] ?? '') === $estado ? 'selected' : '' ?>>
-                                                <?= esc($estado) ?>
-                                            </option>
-
-                                        <?php endforeach; ?>
-
-                                    </select>
-                                </div>
-
-                            <?php endif; ?>
-
-                            <div class="col-12 d-flex flex-wrap gap-2">
-
-                                <button type="submit" class="btn btn-report">
-                                    <i class="bi bi-funnel me-2"></i>
-                                    Aplicar filtros
-                                </button>
-
-                                <a href="<?= base_url('reportes?tipo=' . urlencode($tipoReporte)) ?>"
-                                   class="btn btn-outline-secondary">
-                                    <i class="bi bi-arrow-counterclockwise me-2"></i>
-                                    Limpiar filtros
-                                </a>
-
-                                <button type="button"
-                                        onclick="window.print()"
-                                        class="btn btn-outline-secondary">
-                                    <i class="bi bi-printer me-2"></i>
-                                    Imprimir
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                    </form>
-
-                    <!-- RESUMEN -->
-                    <?php
-                    $resumen = $datosReporte['resumen'] ?? [];
-
-                    if (is_object($resumen)) {
-                        $resumen = get_object_vars($resumen);
-                    }
-                    ?>
-
-                    <?php if (is_array($resumen) && !empty($resumen)): ?>
-
-                        <?php
-                        $resumenNormalizado = $normalizarFila($resumen);
-                        $resumenEsLista = array_is_list($resumen);
-                        ?>
-
-                        <?php if (!$resumenEsLista): ?>
-
-                            <h3 class="report-section-title">Resumen del reporte</h3>
-
-                            <div class="summary-grid">
-
-                                <?php foreach ($resumenNormalizado as $campo => $valor): ?>
-
-                                    <?php if (!is_array($valor) && !is_object($valor)): ?>
-
-                                        <div class="summary-card">
-
-                                            <span>
-                                                <?= esc($etiquetaCampo($campo)) ?>
-                                            </span>
-
-                                            <strong>
-                                                <?= esc($mostrarValor($valor, $campo)) ?>
-                                            </strong>
-
-                                        </div>
-
-                                    <?php endif; ?>
-
-                                <?php endforeach; ?>
-
-                            </div>
-
-                        <?php endif; ?>
-
-                    <?php endif; ?>
-
-<!-- GRÁFICOS DEL REPORTE -->
-<div class="contenedor-graficos">
-
-    <?php if ($tipoReporte === 'personas'): ?>
-
-        <div class="tarjeta-grafico grafico-ancho">
-            <h3>Alumnas por curso</h3>
-            <p>Cantidad de alumnas registradas en cada curso.</p>
-
-            <div class="area-grafico">
-                <canvas id="graficoPersonas"></canvas>
-            </div>
+            <?php endforeach; ?>
         </div>
+    </section>
 
-    <?php elseif ($tipoReporte === 'mensualidades'): ?>
-
-        <div class="tarjeta-grafico">
-            <h3>Estado de las mensualidades</h3>
-            <p>Distribución de cuotas pagadas, pendientes y vencidas.</p>
-
-            <div class="area-grafico">
-                <canvas id="graficoMensualidades"></canvas>
+    <?php if ($tipoReporte === ''): ?>
+        <section class="tarjeta-sistema">
+            <div class="reporte-vacio">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <h2><?= esc($tituloReporte) ?></h2>
+                <p>Elegí una de las categorías superiores para generar el informe correspondiente con sus filtros y totales.</p>
             </div>
-        </div>
-
-        <div class="tarjeta-grafico">
-            <h3>Recaudación por mes</h3>
-            <p>Importes recaudados según el mes seleccionado en el reporte.</p>
-
-            <div class="area-grafico">
-                <canvas id="graficoRecaudacion"></canvas>
-            </div>
-        </div>
-
-    <?php elseif ($tipoReporte === 'inventario'): ?>
-
-        <div class="tarjeta-grafico grafico-ancho">
-            <h3>Valor del inventario por categoría</h3>
-            <p>Valor económico de las existencias agrupadas por categoría.</p>
-
-            <div class="area-grafico">
-                <canvas id="graficoInventario"></canvas>
-            </div>
-        </div>
-
-    <?php elseif ($tipoReporte === 'compras'): ?>
-
-        <div class="tarjeta-grafico grafico-ancho">
-            <h3>Estado de las compras</h3>
-            <p>Distribución de las compras pagadas, parciales y pendientes.</p>
-
-            <div class="area-grafico">
-                <canvas id="graficoCompras"></canvas>
-            </div>
-        </div>
-
-    <?php elseif ($tipoReporte === 'ventas'): ?>
-
-        <div class="tarjeta-grafico grafico-ancho">
-            <h3>Estado de las ventas</h3>
-            <p>Distribución de las ventas pagadas, parciales y pendientes.</p>
-
-            <div class="area-grafico">
-                <canvas id="graficoVentas"></canvas>
-            </div>
-        </div>
-
-    <?php endif; ?>
-
-</div>
-
-                    <!-- REGISTROS DEL REPORTE -->
-                    <?php
-                    $tablasPorReporte = [
-                        'personas' => [
-                            'alumnasPorCurso',
-                            'personas',
-                        ],
-
-                        'mensualidades' => [
-                            'mensualidades',
-                            'recaudacion',
-                        ],
-
-                        'inventario' => [
-                            'productos',
-                            'valorPorCategoria',
-                        ],
-
-                        'compras' => [
-                            'compras',
-                        ],
-
-                        'ventas' => [
-                            'ventas',
-                        ],
-                    ];
-
-                    $tablasPermitidas = $tablasPorReporte[$tipoReporte] ?? [];
-                    $hayTablas = false;
-                    ?>
-
-                    <?php foreach ($tablasPermitidas as $nombreColeccion): ?>
-
-                        <?php
-                        $registros = $datosReporte[$nombreColeccion] ?? [];
-
-                        if (!is_array($registros) || empty($registros)) {
-                            continue;
-                        }
-
-                        $primeraFila = $normalizarFila(reset($registros));
-
-                        if (empty($primeraFila)) {
-                            continue;
-                        }
-
-                        $hayTablas = true;
-                        ?>
-
-                        <h3 class="report-section-title">
-                            <?= esc($etiquetaCampo($nombreColeccion)) ?>
-                        </h3>
-
-                        <div class="report-table-container">
-
-                            <table class="report-table">
-
-                                <thead>
-                                    <tr>
-
-                                        <?php foreach (array_keys($primeraFila) as $columna): ?>
-
-                                            <th>
-                                                <?= esc($etiquetaCampo($columna)) ?>
-                                            </th>
-
-                                        <?php endforeach; ?>
-
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-
-                                    <?php foreach ($registros as $registro): ?>
-
-                                        <?php $fila = $normalizarFila($registro); ?>
-
-                                        <tr>
-
-                                            <?php foreach (array_keys($primeraFila) as $columna): ?>
-
-                                                <td>
-                                                    <?= esc($mostrarValor(
-                                                        $fila[$columna] ?? null,
-                                                        $columna
-                                                    )) ?>
-                                                </td>
-
-                                            <?php endforeach; ?>
-
-                                        </tr>
-
-                                    <?php endforeach; ?>
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    <?php endforeach; ?>
-
-                    <?php if (!$hayTablas): ?>
-
-                        <div class="report-empty">
-
-                            <i class="bi bi-inbox"></i>
-
-                            <h2>Sin registros disponibles</h2>
-
-                            <p class="mb-0">
-                                No se encontraron registros para mostrar
-                                con los criterios de búsqueda seleccionados.
-                            </p>
-
-                        </div>
-
-                    <?php endif; ?>
-
-                <?php endif; ?>
-
-            </div>
-            <!-- FIN report-content -->
-
         </section>
 
-        <!-- PIE DE PÁGINA -->
-        <footer class="footer">
-            <strong>Taller de Confección Municipal de Pirapó</strong>
-            <br>
-            Sistema de Gestión Administrativa · <?= date('Y') ?>
-        </footer>
+    <?php elseif ($tipoReporte === 'personas'): ?>
+        <?php
+        $personas     = $datosReporte['personas'] ?? [];
+        $roles        = $datosReporte['roles'] ?? [];
+        $cursos       = $datosReporte['cursos'] ?? [];
+        $estados      = $datosReporte['estados'] ?? [];
+        $totalPer     = (int) ($datosReporte['totalPersonas'] ?? 0);
+        $totalAlu     = (int) ($datosReporte['totalAlumnas'] ?? 0);
+        $totalCli     = (int) ($datosReporte['totalClientes'] ?? 0);
+        $totalProv    = (int) ($datosReporte['totalProveedores'] ?? 0);
+        ?>
+        <div class="grid-kpi">
+            <article class="tarjeta-kpi kpi-bordo"><span class="kpi-etiqueta">Personas filtradas</span><strong class="kpi-valor"><?= $totalPer ?></strong></article>
+            <article class="tarjeta-kpi kpi-exito"><span class="kpi-etiqueta">Alumnas</span><strong class="kpi-valor"><?= $totalAlu ?></strong></article>
+            <article class="tarjeta-kpi"><span class="kpi-etiqueta">Clientes</span><strong class="kpi-valor"><?= $totalCli ?></strong></article>
+            <article class="tarjeta-kpi"><span class="kpi-etiqueta">Proveedores</span><strong class="kpi-valor"><?= $totalProv ?></strong></article>
+        </div>
 
-    </main>
+        <section class="tarjeta-sistema mb-4 barra-no-imprimir">
+            <form action="<?= base_url('reportes') ?>" method="get" class="grid-formulario" data-sin-validacion>
+                <input type="hidden" name="tipo" value="personas">
+                <div class="campo-grupo">
+                    <label for="buscar_per">Buscar</label>
+                    <input type="search" id="buscar_per" name="buscar" value="<?= esc($datosReporte['buscar'] ?? '') ?>" placeholder="Nombre, CI, RUC o teléfono...">
+                </div>
+                <div class="campo-grupo">
+                    <label for="rol_per">Rol</label>
+                    <select id="rol_per" name="rol">
+                        <option value="">Todos</option>
+                        <?php foreach ($roles as $r): ?>
+                            <option value="<?= esc($r['id_rol']) ?>" <?= (string) ($datosReporte['rolSeleccionado'] ?? '') === (string) $r['id_rol'] ? 'selected' : '' ?>>
+                                <?= esc($r['nombre_rol']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo">
+                    <label for="curso_per">Curso</label>
+                    <select id="curso_per" name="curso">
+                        <option value="">Todos</option>
+                        <?php foreach ($cursos as $c): ?>
+                            <option value="<?= esc($c['id_curso']) ?>" <?= (string) ($datosReporte['cursoSeleccionado'] ?? '') === (string) $c['id_curso'] ? 'selected' : '' ?>>
+                                <?= esc($c['nombre_curso']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo">
+                    <label for="est_per">Estado inscripción</label>
+                    <select id="est_per" name="estado">
+                        <option value="">Todos</option>
+                        <?php foreach ($estados as $e): ?>
+                            <option value="<?= esc($e['estado']) ?>" <?= ($datosReporte['estadoSeleccionado'] ?? '') === $e['estado'] ? 'selected' : '' ?>>
+                                <?= esc($e['estado']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo campo-grupo-completo barra-acciones-form">
+                    <a href="<?= base_url('reportes?tipo=personas') ?>" class="btn-taller btn-taller-suave btn-taller-sm">Limpiar</a>
+                    <button type="submit" class="btn-taller btn-taller-primario btn-taller-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+                </div>
+            </form>
+        </section>
 
-    <script>
-        const sidebar = document.getElementById('sidebar');
-        const overlay = document.getElementById('sidebarOverlay');
-        const btnMenu = document.getElementById('btnMenu');
+        <?php if (!empty($configGraficos['reporteBarra'])): ?>
+            <section class="tarjeta-sistema tarjeta-grafico mb-4">
+                <div class="tarjeta-cabecera">
+                    <div class="tarjeta-icono"><i class="bi bi-bar-chart"></i></div>
+                    <div><h2>Alumnas activas por curso</h2></div>
+                </div>
+                <div class="area-grafico"><canvas id="graficoReporteBarra"></canvas></div>
+            </section>
+        <?php endif; ?>
 
-        function abrirMenu() {
-            sidebar.classList.add('show');
-            overlay.classList.add('show');
-        }
+        <section class="tarjeta-sistema">
+            <div class="tarjeta-cabecera">
+                <div class="tarjeta-icono"><i class="bi bi-people"></i></div>
+                <div><h2>Listado de personas (<?= count($personas) ?>)</h2></div>
+            </div>
+            <?php if (!empty($personas)): ?>
+                <div class="tabla-contenedor">
+                    <table class="tabla-sistema">
+                        <thead>
+                            <tr>
+                                <th>Persona / Empresa</th>
+                                <th>Documento</th>
+                                <th>Teléfono</th>
+                                <th>Roles</th>
+                                <th>Cursos</th>
+                                <th>Estado insc.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($personas as $p): ?>
+                                <?php
+                                $esJur = (($p['tipo_persona'] ?? 'Fisica') === 'Juridica');
+                                $nom   = $esJur ? ($p['razon_social'] ?? '') : trim(($p['nombre'] ?? '') . ' ' . ($p['apellido'] ?? ''));
+                                $doc   = $esJur ? ($p['ruc'] ?? '') : ($p['cedula'] ?? '');
+                                ?>
+                                <tr>
+                                    <td><strong><?= esc($nom !== '' ? $nom : 'Sin nombre') ?></strong></td>
+                                    <td class="texto-mono"><?= esc($doc !== '' ? $doc : '—') ?></td>
+                                    <td><?= esc($p['telefono'] ?: '—') ?></td>
+                                    <td><?= esc($p['roles'] ?: '—') ?></td>
+                                    <td><?= esc($p['cursos'] ?: '—') ?></td>
+                                    <td><?= esc($p['estados_inscripcion'] ?: '—') ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="estado-vacio"><p>No hay resultados para los filtros aplicados.</p></div>
+            <?php endif; ?>
+        </section>
 
-        function cerrarMenu() {
-            sidebar.classList.remove('show');
-            overlay.classList.remove('show');
-        }
+    <?php elseif ($tipoReporte === 'mensualidades'): ?>
+        <?php
+        $resumen       = $datosReporte['resumen'] ?? [];
+        $mensualidades = $datosReporte['mensualidades'] ?? [];
+        $anios         = $datosReporte['anios'] ?? [];
+        $meses         = $datosReporte['meses'] ?? [];
+        ?>
+        <div class="grid-kpi">
+            <article class="tarjeta-kpi kpi-bordo"><span class="kpi-etiqueta">Cuotas filtradas</span><strong class="kpi-valor"><?= (int) ($resumen['total_cuotas'] ?? 0) ?></strong></article>
+            <article class="tarjeta-kpi kpi-exito"><span class="kpi-etiqueta">Total recaudado</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['total_recaudado'] ?? 0)) ?></strong></article>
+            <article class="tarjeta-kpi kpi-error"><span class="kpi-etiqueta">Saldo pendiente</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['saldo_pendiente'] ?? 0)) ?></strong></article>
+            <article class="tarjeta-kpi kpi-advertencia"><span class="kpi-etiqueta">Cuotas vencidas</span><strong class="kpi-valor"><?= (int) ($resumen['cuotas_vencidas'] ?? 0) ?></strong></article>
+        </div>
 
-        btnMenu.addEventListener('click', abrirMenu);
-        overlay.addEventListener('click', cerrarMenu);
+        <section class="tarjeta-sistema mb-4 barra-no-imprimir">
+            <form action="<?= base_url('reportes') ?>" method="get" class="grid-formulario" data-sin-validacion>
+                <input type="hidden" name="tipo" value="mensualidades">
+                <div class="campo-grupo">
+                    <label for="buscar_men">Alumna</label>
+                    <input type="search" id="buscar_men" name="buscar" value="<?= esc($datosReporte['buscar'] ?? '') ?>" placeholder="Nombre o apellido...">
+                </div>
+                <div class="campo-grupo">
+                    <label for="anio_men">Año</label>
+                    <select id="anio_men" name="anio">
+                        <option value="">Todos</option>
+                        <?php foreach ($anios as $a): ?>
+                            <option value="<?= esc($a) ?>" <?= (string) ($datosReporte['anioSeleccionado'] ?? '') === (string) $a ? 'selected' : '' ?>><?= esc($a) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo">
+                    <label for="mes_men">Mes</label>
+                    <select id="mes_men" name="mes">
+                        <option value="">Todos</option>
+                        <?php foreach ($meses as $num => $nomMes): ?>
+                            <option value="<?= esc($num) ?>" <?= (string) ($datosReporte['mesSeleccionado'] ?? '') === (string) $num ? 'selected' : '' ?>><?= esc($nomMes) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo">
+                    <label for="est_men">Estado</label>
+                    <select id="est_men" name="estado">
+                        <option value="">Todos</option>
+                        <?php foreach (['Pagada', 'Pendiente', 'Vencida', 'Anulada'] as $estOp): ?>
+                            <option value="<?= esc($estOp) ?>" <?= ($datosReporte['estadoSeleccionado'] ?? '') === $estOp ? 'selected' : '' ?>><?= esc($estOp) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo campo-grupo-completo barra-acciones-form">
+                    <a href="<?= base_url('reportes?tipo=mensualidades') ?>" class="btn-taller btn-taller-suave btn-taller-sm">Limpiar</a>
+                    <button type="submit" class="btn-taller btn-taller-primario btn-taller-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+                </div>
+            </form>
+        </section>
 
-        document.querySelectorAll('.sidebar .nav-link').forEach(link => {
-            link.addEventListener('click', cerrarMenu);
-        });
-    </script>
+        <?php if (!empty($configGraficos['reporteBarra'])): ?>
+            <section class="tarjeta-sistema tarjeta-grafico mb-4">
+                <div class="tarjeta-cabecera">
+                    <div class="tarjeta-icono"><i class="bi bi-bar-chart"></i></div>
+                    <div><h2>Recaudación por mes</h2></div>
+                </div>
+                <div class="area-grafico"><canvas id="graficoReporteBarra"></canvas></div>
+            </section>
+        <?php endif; ?>
 
-<!-- BIBLIOTECA DE GRÁFICOS -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <section class="tarjeta-sistema">
+            <div class="tarjeta-cabecera">
+                <div class="tarjeta-icono"><i class="bi bi-calendar2-check"></i></div>
+                <div><h2>Detalle de mensualidades (<?= count($mensualidades) ?>)</h2></div>
+            </div>
+            <?php if (!empty($mensualidades)): ?>
+                <div class="tabla-contenedor">
+                    <table class="tabla-sistema">
+                        <thead>
+                            <tr>
+                                <th>Alumna</th>
+                                <th>Curso</th>
+                                <th>Período</th>
+                                <th>Estado</th>
+                                <th class="num">Cuota</th>
+                                <th class="num">Pagado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($mensualidades as $m): ?>
+                                <?php
+                                $est = (string) ($m['estado'] ?? '');
+                                $cls = $est === 'Pagada' ? 'estado-ok' : ($est === 'Pendiente' ? 'estado-alerta' : 'estado-error');
+                                ?>
+                                <tr>
+                                    <td><strong><?= esc(($m['nombre'] ?? '') . ' ' . ($m['apellido'] ?? '')) ?></strong></td>
+                                    <td><?= esc($m['nombre_curso'] ?? '—') ?></td>
+                                    <td><?= esc(($m['mes'] ?? '') . ' ' . ($m['anio'] ?? '')) ?></td>
+                                    <td><span class="estado-badge <?= $cls ?>"><?= esc($est) ?></span></td>
+                                    <td class="num"><?= esc(formatear_gs($m['monto'] ?? 0)) ?></td>
+                                    <td class="num"><strong><?= esc(formatear_gs($m['total_pagado'] ?? 0)) ?></strong></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="estado-vacio"><p>No se encontraron mensualidades con los filtros actuales.</p></div>
+            <?php endif; ?>
+        </section>
 
-<script>
-    // Datos provenientes del controlador y preparados en PHP.
-    const graficoPersonas = <?= json_encode(
-        $graficoPersonas,
-        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-    ) ?>;
+    <?php elseif ($tipoReporte === 'inventario'): ?>
+        <?php
+        $resumen    = $datosReporte['resumen'] ?? [];
+        $productos  = $datosReporte['productos'] ?? [];
+        $categorias = $datosReporte['categorias'] ?? [];
+        ?>
+        <div class="grid-kpi">
+            <article class="tarjeta-kpi kpi-bordo"><span class="kpi-etiqueta">Total productos</span><strong class="kpi-valor"><?= (int) ($resumen['total_productos'] ?? 0) ?></strong></article>
+            <article class="tarjeta-kpi kpi-exito"><span class="kpi-etiqueta">Disponibles</span><strong class="kpi-valor"><?= (int) ($resumen['productos_disponibles'] ?? 0) ?></strong></article>
+            <article class="tarjeta-kpi kpi-advertencia"><span class="kpi-etiqueta">Stock bajo / Sin stock</span><strong class="kpi-valor"><?= (int) ($resumen['productos_stock_bajo'] ?? 0) ?> / <?= (int) ($resumen['productos_sin_stock'] ?? 0) ?></strong></article>
+            <article class="tarjeta-kpi kpi-exito"><span class="kpi-etiqueta">Valorización estimada</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['valor_total_inventario'] ?? 0)) ?></strong></article>
+        </div>
 
-    const graficoMensualidades = <?= json_encode(
-        $graficoMensualidades,
-        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-    ) ?>;
+        <section class="tarjeta-sistema mb-4 barra-no-imprimir">
+            <form action="<?= base_url('reportes') ?>" method="get" class="grid-formulario" data-sin-validacion>
+                <input type="hidden" name="tipo" value="inventario">
+                <div class="campo-grupo">
+                    <label for="buscar_inv">Producto</label>
+                    <input type="search" id="buscar_inv" name="buscar" value="<?= esc($datosReporte['buscar'] ?? '') ?>" placeholder="Nombre o categoría...">
+                </div>
+                <div class="campo-grupo">
+                    <label for="cat_inv">Categoría</label>
+                    <select id="cat_inv" name="categoria">
+                        <option value="">Todas</option>
+                        <?php foreach ($categorias as $c): ?>
+                            <option value="<?= esc($c['id_categoria']) ?>" <?= (string) ($datosReporte['categoriaSeleccionada'] ?? '') === (string) $c['id_categoria'] ? 'selected' : '' ?>>
+                                <?= esc($c['nombre_categoria']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo">
+                    <label for="est_inv">Estado stock</label>
+                    <select id="est_inv" name="estado">
+                        <option value="">Todos</option>
+                        <?php foreach (['Disponible', 'Stock bajo', 'Sin stock'] as $estOp): ?>
+                            <option value="<?= esc($estOp) ?>" <?= ($datosReporte['estadoSeleccionado'] ?? '') === $estOp ? 'selected' : '' ?>><?= esc($estOp) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo campo-grupo-completo barra-acciones-form">
+                    <a href="<?= base_url('reportes?tipo=inventario') ?>" class="btn-taller btn-taller-suave btn-taller-sm">Limpiar</a>
+                    <button type="submit" class="btn-taller btn-taller-primario btn-taller-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+                </div>
+            </form>
+        </section>
 
-    const graficoRecaudacion = <?= json_encode(
-        $graficoRecaudacion,
-        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-    ) ?>;
+        <?php if (!empty($configGraficos['reporteTorta'])): ?>
+            <section class="tarjeta-sistema tarjeta-grafico mb-4">
+                <div class="tarjeta-cabecera">
+                    <div class="tarjeta-icono"><i class="bi bi-pie-chart"></i></div>
+                    <div><h2>Valorización por categoría</h2></div>
+                </div>
+                <div class="area-grafico"><canvas id="graficoReporteTorta"></canvas></div>
+            </section>
+        <?php endif; ?>
 
-    const graficoInventario = <?= json_encode(
-        $graficoInventario,
-        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-    ) ?>;
+        <section class="tarjeta-sistema">
+            <div class="tarjeta-cabecera">
+                <div class="tarjeta-icono"><i class="bi bi-box-seam"></i></div>
+                <div><h2>Inventario valorizado (<?= count($productos) ?>)</h2></div>
+            </div>
+            <?php if (!empty($productos)): ?>
+                <div class="tabla-contenedor">
+                    <table class="tabla-sistema">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Categoría</th>
+                                <th class="num">Stock</th>
+                                <th>Estado</th>
+                                <th class="num">Costo prom.</th>
+                                <th class="num">Valor total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($productos as $pr): ?>
+                                <?php
+                                $estPr = (string) ($pr['estado_stock'] ?? 'Sin stock');
+                                $clsPr = $estPr === 'Disponible' ? 'estado-ok' : ($estPr === 'Stock bajo' ? 'estado-alerta' : 'estado-error');
+                                $stk   = rtrim(rtrim(number_format((float) ($pr['stock_actual'] ?? 0), 2, ',', '.'), '0'), ',');
+                                $abrev = $pr['abreviatura'] ?? ($pr['nombre_unidad'] ?? '');
+                                ?>
+                                <tr>
+                                    <td><strong><?= esc($pr['nombre_producto']) ?></strong></td>
+                                    <td><?= esc($pr['nombre_categoria']) ?></td>
+                                    <td class="num"><?= esc($stk) ?> <?= esc($abrev) ?></td>
+                                    <td><span class="estado-badge <?= $clsPr ?>"><?= esc($estPr) ?></span></td>
+                                    <td class="num"><?= $pr['costo_promedio'] !== null ? esc(formatear_gs($pr['costo_promedio'])) : '<span class="texto-suave">Sin compras</span>' ?></td>
+                                    <td class="num"><strong><?= esc(formatear_gs($pr['valor_inventario'] ?? 0)) ?></strong></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="estado-vacio"><p>No se encontraron productos.</p></div>
+            <?php endif; ?>
+        </section>
 
-    const graficoCompras = <?= json_encode(
-        $graficoCompras,
-        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-    ) ?>;
+    <?php elseif ($tipoReporte === 'compras'): ?>
+        <?php
+        $resumen = $datosReporte['resumen'] ?? [];
+        $compras = $datosReporte['compras'] ?? [];
+        ?>
+        <div class="grid-kpi">
+            <article class="tarjeta-kpi kpi-bordo"><span class="kpi-etiqueta">Compras</span><strong class="kpi-valor"><?= (int) ($resumen['total_compras'] ?? 0) ?></strong></article>
+            <article class="tarjeta-kpi"><span class="kpi-etiqueta">Monto total</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['monto_total'] ?? 0)) ?></strong></article>
+            <article class="tarjeta-kpi kpi-exito"><span class="kpi-etiqueta">Total pagado</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['total_pagado'] ?? 0)) ?></strong></article>
+            <article class="tarjeta-kpi kpi-error"><span class="kpi-etiqueta">Saldo pendiente</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['saldo_pendiente'] ?? 0)) ?></strong></article>
+        </div>
 
-    const graficoVentas = <?= json_encode(
-        $graficoVentas,
-        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-    ) ?>;
+        <section class="tarjeta-sistema mb-4 barra-no-imprimir">
+            <form action="<?= base_url('reportes') ?>" method="get" class="grid-formulario" data-sin-validacion>
+                <input type="hidden" name="tipo" value="compras">
+                <div class="campo-grupo">
+                    <label for="buscar_com">Proveedor o producto</label>
+                    <input type="search" id="buscar_com" name="buscar" value="<?= esc($datosReporte['buscar'] ?? '') ?>" placeholder="Buscar...">
+                </div>
+                <div class="campo-grupo">
+                    <label for="desde_com">Desde</label>
+                    <input type="date" id="desde_com" name="desde" value="<?= esc($datosReporte['desde'] ?? '') ?>">
+                </div>
+                <div class="campo-grupo">
+                    <label for="hasta_com">Hasta</label>
+                    <input type="date" id="hasta_com" name="hasta" value="<?= esc($datosReporte['hasta'] ?? '') ?>">
+                </div>
+                <div class="campo-grupo">
+                    <label for="est_com">Estado</label>
+                    <select id="est_com" name="estado">
+                        <option value="">Todos</option>
+                        <?php foreach (['Pagada', 'Parcial', 'Pendiente'] as $estOp): ?>
+                            <option value="<?= esc($estOp) ?>" <?= ($datosReporte['estadoSeleccionado'] ?? '') === $estOp ? 'selected' : '' ?>><?= esc($estOp) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo campo-grupo-completo barra-acciones-form">
+                    <a href="<?= base_url('reportes?tipo=compras') ?>" class="btn-taller btn-taller-suave btn-taller-sm">Limpiar</a>
+                    <button type="submit" class="btn-taller btn-taller-primario btn-taller-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+                </div>
+            </form>
+        </section>
 
-    // Colores del sistema.
-    const coloresReportes = [
-        '#54283f',
-        '#c96c8b',
-        '#e5a9bd',
-        '#a77b91',
-        '#d8c0ca',
-        '#79435e'
-    ];
+        <section class="tarjeta-sistema">
+            <div class="tarjeta-cabecera">
+                <div class="tarjeta-icono"><i class="bi bi-bag-check"></i></div>
+                <div><h2>Detalle de compras (<?= count($compras) ?>)</h2></div>
+            </div>
+            <?php if (!empty($compras)): ?>
+                <div class="tabla-contenedor">
+                    <table class="tabla-sistema">
+                        <thead>
+                            <tr>
+                                <th>Compra</th>
+                                <th>Fecha</th>
+                                <th>Proveedor</th>
+                                <th>Productos</th>
+                                <th class="num">Total</th>
+                                <th class="num">Pagado</th>
+                                <th class="num">Saldo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($compras as $c): ?>
+                                <tr>
+                                    <td class="id-registro">#<?= esc($c['id_compra']) ?></td>
+                                    <td><?= !empty($c['fecha_compra']) ? esc(date('d/m/Y', strtotime($c['fecha_compra']))) : '—' ?></td>
+                                    <td><strong><?= esc($c['proveedor'] ?? 'Sin proveedor') ?></strong></td>
+                                    <td><?= esc($c['productos_comprados'] ?? '—') ?></td>
+                                    <td class="num"><?= esc(formatear_gs($c['total'] ?? 0)) ?></td>
+                                    <td class="num"><?= esc(formatear_gs($c['total_pagado'] ?? 0)) ?></td>
+                                    <td class="num"><strong><?= esc(formatear_gs($c['saldo_pendiente'] ?? 0)) ?></strong></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="estado-vacio"><p>No hay compras registradas para esos filtros.</p></div>
+            <?php endif; ?>
+        </section>
 
-    // Formato de importes en guaraníes.
-    const formatoGuaranies = valor =>
-        'Gs. ' + new Intl.NumberFormat('es-PY', {
-            maximumFractionDigits: 0
-        }).format(valor || 0);
+    <?php elseif ($tipoReporte === 'ventas'): ?>
+        <?php
+        $resumen = $datosReporte['resumen'] ?? [];
+        $ventas  = $datosReporte['ventas'] ?? [];
+        ?>
+        <div class="grid-kpi">
+            <article class="tarjeta-kpi kpi-bordo"><span class="kpi-etiqueta">Ventas</span><strong class="kpi-valor"><?= (int) ($resumen['total_ventas'] ?? 0) ?></strong></article>
+            <article class="tarjeta-kpi"><span class="kpi-etiqueta">Total vendido</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['monto_total'] ?? 0)) ?></strong></article>
+            <article class="tarjeta-kpi kpi-exito"><span class="kpi-etiqueta">Total cobrado</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['total_cobrado'] ?? 0)) ?></strong></article>
+            <article class="tarjeta-kpi kpi-advertencia"><span class="kpi-etiqueta">Saldo por cobrar</span><strong class="kpi-valor"><?= esc(formatear_gs($resumen['saldo_pendiente'] ?? 0)) ?></strong></article>
+        </div>
 
-    // Configuración común.
-    Chart.defaults.font.family = 'DM Sans, sans-serif';
-    Chart.defaults.color = '#81747c';
+        <section class="tarjeta-sistema mb-4 barra-no-imprimir">
+            <form action="<?= base_url('reportes') ?>" method="get" class="grid-formulario" data-sin-validacion>
+                <input type="hidden" name="tipo" value="ventas">
+                <div class="campo-grupo">
+                    <label for="buscar_ven">Cliente o cédula</label>
+                    <input type="search" id="buscar_ven" name="buscar" value="<?= esc($datosReporte['buscar'] ?? '') ?>" placeholder="Buscar...">
+                </div>
+                <div class="campo-grupo">
+                    <label for="desde_ven">Desde</label>
+                    <input type="date" id="desde_ven" name="desde" value="<?= esc($datosReporte['desde'] ?? '') ?>">
+                </div>
+                <div class="campo-grupo">
+                    <label for="hasta_ven">Hasta</label>
+                    <input type="date" id="hasta_ven" name="hasta" value="<?= esc($datosReporte['hasta'] ?? '') ?>">
+                </div>
+                <div class="campo-grupo">
+                    <label for="est_ven">Estado</label>
+                    <select id="est_ven" name="estado">
+                        <option value="">Todos</option>
+                        <?php foreach (['Pagada', 'Parcial', 'Pendiente'] as $estOp): ?>
+                            <option value="<?= esc($estOp) ?>" <?= ($datosReporte['estadoSeleccionado'] ?? '') === $estOp ? 'selected' : '' ?>><?= esc($estOp) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="campo-grupo campo-grupo-completo barra-acciones-form">
+                    <a href="<?= base_url('reportes?tipo=ventas') ?>" class="btn-taller btn-taller-suave btn-taller-sm">Limpiar</a>
+                    <button type="submit" class="btn-taller btn-taller-primario btn-taller-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+                </div>
+            </form>
+        </section>
 
-    // Función para crear gráficos circulares.
-    function crearGraficoCircular(id, datos) {
-        const elemento = document.getElementById(id);
+        <section class="tarjeta-sistema">
+            <div class="tarjeta-cabecera">
+                <div class="tarjeta-icono"><i class="bi bi-receipt"></i></div>
+                <div><h2>Detalle de ventas (<?= count($ventas) ?>)</h2></div>
+            </div>
+            <?php if (!empty($ventas)): ?>
+                <div class="tabla-contenedor">
+                    <table class="tabla-sistema">
+                        <thead>
+                            <tr>
+                                <th>Venta</th>
+                                <th>Fecha</th>
+                                <th>Cliente</th>
+                                <th>Estado</th>
+                                <th class="num">Total</th>
+                                <th class="num">Cobrado</th>
+                                <th class="num">Saldo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($ventas as $v): ?>
+                                <?php
+                                $estV = (string) ($v['estado_reporte'] ?? 'Pendiente');
+                                $clsV = $estV === 'Pagada' ? 'estado-ok' : ($estV === 'Parcial' ? 'estado-alerta' : 'estado-error');
+                                ?>
+                                <tr>
+                                    <td class="id-registro">#<?= esc($v['id_venta']) ?></td>
+                                    <td><?= !empty($v['fecha_venta']) ? esc(date('d/m/Y', strtotime($v['fecha_venta']))) : '—' ?></td>
+                                    <td><strong><?= esc(trim(($v['nombre'] ?? '') . ' ' . ($v['apellido'] ?? ''))) ?></strong></td>
+                                    <td><span class="estado-badge <?= $clsV ?>"><?= esc($estV) ?></span></td>
+                                    <td class="num"><?= esc(formatear_gs($v['total'] ?? 0)) ?></td>
+                                    <td class="num"><?= esc(formatear_gs($v['total_cobrado'] ?? 0)) ?></td>
+                                    <td class="num"><strong><?= esc(formatear_gs($v['saldo_pendiente'] ?? 0)) ?></strong></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="estado-vacio"><p>No hay ventas registradas para esos filtros.</p></div>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
 
-        if (!elemento) {
-            return;
-        }
+    <?php if (!empty($configGraficos)): ?>
+        <script type="application/json" id="datos-graficos"><?= json_encode($configGraficos, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?></script>
+    <?php endif; ?>
 
-        new Chart(elemento, {
-            type: 'doughnut',
-
-            data: {
-                labels: datos.labels,
-
-                datasets: [{
-                    data: datos.valores,
-                    backgroundColor: coloresReportes,
-                    borderColor: '#ffffff',
-                    borderWidth: 3,
-                    hoverOffset: 6
-                }]
-            },
-
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-
-                        labels: {
-                            usePointStyle: true,
-                            padding: 18,
-                            font: {
-                                size: 11
-                            }
-                        }
-                    },
-
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                return context.label + ': ' +
-                                    new Intl.NumberFormat('es-PY').format(
-                                        context.raw || 0
-                                    );
-                            }
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    // Función para crear gráficos de barras.
-    function crearGraficoBarras(id, datos, etiqueta, esMonetario = false) {
-        const elemento = document.getElementById(id);
-
-        if (!elemento) {
-            return;
-        }
-
-        new Chart(elemento, {
-            type: 'bar',
-
-            data: {
-                labels: datos.labels,
-
-                datasets: [{
-                    label: etiqueta,
-                    data: datos.valores,
-                    backgroundColor: coloresReportes,
-                    borderRadius: 6,
-                    maxBarThickness: 55
-                }]
-            },
-
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-
-                plugins: {
-                    legend: {
-                        display: false
-                    },
-
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                const valor = context.raw || 0;
-
-                                return esMonetario
-                                    ? formatoGuaranies(valor)
-                                    : new Intl.NumberFormat('es-PY').format(valor);
-                            }
-                        }
-                    }
-                },
-
-                scales: {
-                    y: {
-                        beginAtZero: true,
-
-                        ticks: {
-                            precision: 0,
-
-                            callback: function(valor) {
-                                return esMonetario
-                                    ? formatoGuaranies(valor)
-                                    : valor;
-                            }
-                        }
-                    },
-
-                    x: {
-                        ticks: {
-                            maxRotation: 35,
-                            minRotation: 0
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    // PERSONAS.
-    crearGraficoBarras(
-        'graficoPersonas',
-        graficoPersonas,
-        'Cantidad de alumnas'
-    );
-
-    // MENSUALIDADES.
-    crearGraficoCircular(
-        'graficoMensualidades',
-        graficoMensualidades
-    );
-
-    crearGraficoBarras(
-        'graficoRecaudacion',
-        graficoRecaudacion,
-        'Recaudación',
-        true
-    );
-
-    // INVENTARIO.
-    crearGraficoBarras(
-        'graficoInventario',
-        graficoInventario,
-        'Valor del inventario',
-        true
-    );
-
-    // COMPRAS.
-    crearGraficoCircular(
-        'graficoCompras',
-        graficoCompras
-    );
-
-    // VENTAS.
-    crearGraficoCircular(
-        'graficoVentas',
-        graficoVentas
-    );
-</script>
-
-</body>
-</html>
+<?= view('layouts/_pie', ['conGraficos' => !empty($configGraficos), 'extraJs' => !empty($configGraficos) ? ['assets/js/graficos.js'] : []]) ?>

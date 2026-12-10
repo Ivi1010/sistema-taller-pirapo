@@ -4,11 +4,20 @@ namespace App\Controllers;
 
 use App\Models\UsuarioModel;
 
+/**
+ * Controlador de autenticación de usuarios.
+ *
+ * Gestiona el formulario de inicio de sesión, la verificación de credenciales
+ * con hash seguro (`password_verify`), la creación de la sesión y el cierre de sesión.
+ */
 class Login extends BaseController
 {
+    /**
+     * Muestra la pantalla de inicio de sesión o redirige al panel principal
+     * si la usuaria ya cuenta con una sesión activa.
+     */
     public function index()
     {
-        // Si ya inició sesión, ir al inicio
         if (session()->get('logueado') === true) {
             return redirect()->to('/inicio');
         }
@@ -16,59 +25,69 @@ class Login extends BaseController
         return view('login');
     }
 
+    /**
+     * Procesa el formulario de ingreso validando usuario activo,
+     * coincidencia exacta (sensible a mayúsculas/minúsculas) y contraseña cifrada.
+     */
     public function ingresar()
     {
-        $usuario = trim($this->request->getPost('nombre_usuario'));
-        $contrasena = $this->request->getPost('contrasena');
+        $usuario = trim((string) $this->request->getPost('nombre_usuario'));
+        $contrasena = (string) $this->request->getPost('contrasena');
+
+        if ($usuario === '' || $contrasena === '') {
+            return redirect()->to('/login')
+                ->withInput()
+                ->with('error', 'Ingresá tu nombre de usuario y contraseña.');
+        }
 
         $modelo = new UsuarioModel();
 
-        // Buscar usuario y obtener su rol de acceso
+        // Buscar cuenta activa junto con su rol de acceso
         $usuarioEncontrado = $modelo
             ->select('usuario.*, rol_acceso.nombre_rol')
             ->join(
                 'rol_acceso',
                 'rol_acceso.id_rol_acceso = usuario.id_rol_acceso'
             )
-                ->where("BINARY usuario.nombre_usuario = " . $modelo->db->escape($usuario), null, false)
-                ->where('usuario.estado', 'Activo')
-                ->first();
+            ->where('BINARY usuario.nombre_usuario = ' . $modelo->db->escape($usuario), null, false)
+            ->where('usuario.estado', 'Activo')
+            ->first();
 
         if (
             $usuarioEncontrado &&
-            password_verify(
-                $contrasena,
-                $usuarioEncontrado['contrasena']
-            )
+            password_verify($contrasena, $usuarioEncontrado['contrasena'])
         ) {
-            // Renovar identificador de sesión
+            // Renovar el ID de sesión para prevenir fijación de sesión
             session()->regenerate(true);
 
-            // Guardar datos del usuario y su rol
             session()->set([
-                'id_usuario' => $usuarioEncontrado['id_usuario'],
+                'id_usuario'     => $usuarioEncontrado['id_usuario'],
                 'nombre_usuario' => $usuarioEncontrado['nombre_usuario'],
-                'id_rol_acceso' => $usuarioEncontrado['id_rol_acceso'],
-                'rol' => $usuarioEncontrado['nombre_rol'],
-                'logueado' => true
+                'id_rol_acceso'  => $usuarioEncontrado['id_rol_acceso'],
+                'rol'            => $usuarioEncontrado['nombre_rol'],
+                'logueado'       => true,
             ]);
 
             return redirect()->to('/inicio');
         }
 
-        // Eliminar datos de autenticación anteriores
+        // Limpiar cualquier dato previo de autenticación ante un intento fallido
         session()->remove([
             'id_usuario',
             'nombre_usuario',
             'id_rol_acceso',
             'rol',
-            'logueado'
+            'logueado',
         ]);
 
         return redirect()->to('/login')
+            ->withInput()
             ->with('error', 'Usuario o contraseña incorrectos.');
     }
 
+    /**
+     * Cierra la sesión actual destruyendo todos los datos de sesión y redirige al login.
+     */
     public function salir()
     {
         session()->destroy();

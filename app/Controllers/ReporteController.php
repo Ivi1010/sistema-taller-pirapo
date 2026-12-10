@@ -2,6 +2,12 @@
 
 namespace App\Controllers;
 
+/**
+ * Controlador del centro de reportes del sistema.
+ *
+ * Genera reportes consolidados con filtros y gráficos por módulo:
+ * personas/alumnas, mensualidades, inventario valorizado, compras y ventas.
+ */
 class ReporteController extends BaseController
 {
     /**
@@ -37,7 +43,9 @@ class ReporteController extends BaseController
      */
     public function index()
     {
-        $tiposReportes = [
+        $rolUsuario = (string) (session()->get('rol') ?? '');
+
+        $todosLosTipos = [
             'personas'      => 'Personas y alumnas',
             'mensualidades' => 'Mensualidades',
             'inventario'    => 'Inventario',
@@ -45,9 +53,27 @@ class ReporteController extends BaseController
             'ventas'        => 'Ventas'
         ];
 
+        if ($rolUsuario === 'Encargada de Alumnas') {
+            $tiposReportes = [
+                'personas'      => 'Alumnas e inscripciones',
+                'mensualidades' => 'Mensualidades',
+            ];
+        } elseif ($rolUsuario === 'Encargada de Ventas') {
+            $tiposReportes = [
+                'ventas'     => 'Ventas',
+                'inventario' => 'Inventario',
+            ];
+        } else {
+            $tiposReportes = $todosLosTipos;
+        }
+
         $tipo = $this->obtenerFiltro('tipo');
 
-        if (!array_key_exists($tipo, $tiposReportes)) {
+        if ($tipo !== '' && !array_key_exists($tipo, $tiposReportes)) {
+            if (array_key_exists($tipo, $todosLosTipos)) {
+                return redirect()->to('/reportes')
+                    ->with('error', 'No tenés permiso para consultar ese tipo de reporte.');
+            }
             $tipo = '';
         }
 
@@ -55,23 +81,23 @@ class ReporteController extends BaseController
 
         switch ($tipo) {
             case 'personas':
-                $datosReporte = $this->personas();
+                $datosReporte = $this->datosPersonas();
                 break;
 
             case 'mensualidades':
-                $datosReporte = $this->mensualidades();
+                $datosReporte = $this->datosMensualidades();
                 break;
 
             case 'inventario':
-                $datosReporte = $this->inventario();
+                $datosReporte = $this->datosInventario();
                 break;
 
             case 'compras':
-                $datosReporte = $this->compras();
+                $datosReporte = $this->datosCompras();
                 break;
 
             case 'ventas':
-                $datosReporte = $this->ventas();
+                $datosReporte = $this->datosVentas();
                 break;
         }
 
@@ -85,11 +111,59 @@ class ReporteController extends BaseController
         ]);
     }
 
+    /**
+     * Redirección segura cuando se accede a /reportes/personas directamente.
+     */
+    public function personas()
+    {
+        return redirect()->to(base_url('reportes?tipo=personas'));
+    }
+
+    /**
+     * Redirección segura cuando se accede a /reportes/mensualidades directamente.
+     */
+    public function mensualidades()
+    {
+        return redirect()->to(base_url('reportes?tipo=mensualidades'));
+    }
+
+    /**
+     * Redirección segura cuando se accede a /reportes/inventario directamente.
+     */
+    public function inventario()
+    {
+        return redirect()->to(base_url('reportes?tipo=inventario'));
+    }
+
+    /**
+     * Redirección segura cuando se accede a /reportes/compras directamente.
+     */
+    public function compras()
+    {
+        return redirect()->to(base_url('reportes?tipo=compras'));
+    }
+
+    /**
+     * Redirección segura cuando se accede a /reportes/ventas directamente.
+     */
+    public function ventas()
+    {
+        return redirect()->to(base_url('reportes?tipo=ventas'));
+    }
+
+    /**
+     * Redirige la ruta de reporte de cuentas por cobrar al módulo de consulta correspondiente.
+     */
+    public function cuentasPorCobrar()
+    {
+        return redirect()->to(base_url('finanzas/cuentas-por-cobrar'));
+    }
+
     // =========================================================
     // REPORTE DE PERSONAS
     // =========================================================
 
-    public function personas()
+    private function datosPersonas(): array
     {
         $db = \Config\Database::connect();
 
@@ -359,7 +433,7 @@ class ReporteController extends BaseController
     // REPORTE DE MENSUALIDADES
     // =========================================================
 
-    public function mensualidades()
+    private function datosMensualidades(): array
     {
         $db = \Config\Database::connect();
 
@@ -693,7 +767,7 @@ $anios = array_column($aniosResultado, 'anio');
     // REPORTE DE INVENTARIO
     // =========================================================
 
-    public function inventario()
+    private function datosInventario(): array
     {
         $db = \Config\Database::connect();
 
@@ -1098,7 +1172,7 @@ $anios = array_column($aniosResultado, 'anio');
     // =========================================================
 
    
-public function compras()
+private function datosCompras(): array
 {
     $db = \Config\Database::connect();
 
@@ -1338,7 +1412,7 @@ public function compras()
     // =========================================================
 
     
-public function ventas()
+private function datosVentas(): array
 {
     $db = \Config\Database::connect();
 

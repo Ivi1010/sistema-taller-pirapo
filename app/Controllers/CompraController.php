@@ -5,10 +5,17 @@ namespace App\Controllers;
 use App\Libraries\InventarioService;
 use App\Models\CompraModel;
 use App\Models\DetalleCompraModel;
-use App\Models\ProductoModel;
-use App\Models\PresentacionProductoModel;
 use App\Models\PagoCompraModel;
+use App\Models\PresentacionProductoModel;
+use App\Models\ProductoModel;
 
+/**
+ * Controlador del módulo de compras a proveedores.
+ *
+ * Permite listar compras con su saldo pendiente, registrar nuevas compras
+ * (sumando stock automáticamente al inventario en unidad base y registrando
+ * un pago inicial opcional), ver su detalle y registrar pagos posteriores.
+ */
 class CompraController extends BaseController
 {
     protected $compraModel;
@@ -26,12 +33,9 @@ class CompraController extends BaseController
         $this->pagoCompraModel = new PagoCompraModel();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | LISTAR COMPRAS
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Lista todas las compras ordenadas por fecha descendente junto con su estado de pago.
+     */
     public function index()
     {
         $db = \Config\Database::connect();
@@ -74,43 +78,29 @@ class CompraController extends BaseController
                     ELSE 'Pendiente'
                 END AS estado_pago
             ")
-            ->join(
-                'persona p',
-                'p.id_persona = c.id_persona',
-                'left'
-            )
+            ->join('persona p', 'p.id_persona = c.id_persona', 'left')
             ->orderBy('c.fecha_compra', 'DESC')
             ->orderBy('c.id_compra', 'DESC')
             ->get()
             ->getResultArray();
 
         return view('inventario/compras/index', [
-            'titulo' => 'Compras',
-            'compras' => $compras
+            'titulo'  => 'Compras',
+            'compras' => $compras,
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | FORMULARIO PARA CREAR COMPRA
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Muestra el formulario para registrar una compra cargando proveedores y presentaciones activas.
+     */
     public function crear()
     {
         $db = \Config\Database::connect();
 
-        // Cargar solamente personas con el rol Proveedor.
         $proveedores = $db->table('persona')
             ->select('persona.*')
-            ->join(
-                'persona_rol',
-                'persona_rol.id_persona = persona.id_persona'
-            )
-            ->join(
-                'rol',
-                'rol.id_rol = persona_rol.id_rol'
-            )
+            ->join('persona_rol', 'persona_rol.id_persona = persona.id_persona')
+            ->join('rol', 'rol.id_rol = persona_rol.id_rol')
             ->where('rol.nombre_rol', 'Proveedor')
             ->orderBy('persona.tipo_persona', 'ASC')
             ->orderBy('persona.nombre', 'ASC')
@@ -125,20 +115,12 @@ class CompraController extends BaseController
                 unidad_medida.nombre_unidad,
                 unidad_medida.abreviatura
             ')
-            ->join(
-                'categoria_producto',
-                'categoria_producto.id_categoria = producto.id_categoria'
-            )
-            ->join(
-                'unidad_medida',
-                'unidad_medida.id_unidad = producto.id_unidad_base'
-            )
+            ->join('categoria_producto', 'categoria_producto.id_categoria = producto.id_categoria')
+            ->join('unidad_medida', 'unidad_medida.id_unidad = producto.id_unidad_base')
             ->orderBy('producto.nombre_producto', 'ASC')
             ->findAll();
 
-        // Presentaciones con su variante ya resuelta (id_variante y variante).
         $servicio = new InventarioService();
-
         $presentacionesPorProducto = [];
 
         foreach ($servicio->presentaciones() as $presentacion) {
@@ -146,66 +128,51 @@ class CompraController extends BaseController
         }
 
         return view('inventario/compras/crear', [
-            'titulo' => 'Registrar compra',
-            'proveedores' => $proveedores,
-            'productos' => $productos,
-            'presentacionesPorProducto' => $presentacionesPorProducto
+            'titulo'                    => 'Registrar compra',
+            'proveedores'               => $proveedores,
+            'productos'                 => $productos,
+            'presentacionesPorProducto' => $presentacionesPorProducto,
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | GUARDAR COMPRA
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Valida la compra (incluyendo precios y pago inicial en formato guaraníes),
+     * registra cabecera, detalles, entradas de inventario y pago inicial de forma atómica.
+     */
     public function guardar()
     {
-        $fechaCompra = $this->request->getPost('fecha_compra');
+        $fechaCompra = trim((string) $this->request->getPost('fecha_compra'));
         $idPersona = $this->request->getPost('id_persona');
-        $montoPagado = $this->request->getPost('monto_pagado');
+        $montoPagadoRaw = $this->request->getPost('monto_pagado');
 
         $productos = $this->request->getPost('id_producto');
         $presentaciones = $this->request->getPost('id_presentacion');
         $cantidades = $this->request->getPost('cantidad');
         $precios = $this->request->getPost('precio');
 
-        // Validar fecha.
-        if (
-            empty($fechaCompra) ||
-            !\DateTime::createFromFormat('Y-m-d', $fechaCompra)
-        ) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Debe seleccionar una fecha válida para la compra.');
+        if (!fecha_valida_ymd($fechaCompra)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Debés seleccionar una fecha válida para la compra.');
         }
 
-        // Validar proveedor.
-        if (empty($idPersona)) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Debe seleccionar un proveedor.');
+        if (empty($idPersona) || !ctype_digit((string) $idPersona)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Debés seleccionar un proveedor.');
         }
 
         $db = \Config\Database::connect();
 
-        // Confirmar que la persona tenga el rol Proveedor.
         $proveedorValido = $db->table('persona_rol')
-            ->join(
-                'rol',
-                'rol.id_rol = persona_rol.id_rol'
-            )
-            ->where('persona_rol.id_persona', $idPersona)
+            ->join('rol', 'rol.id_rol = persona_rol.id_rol')
+            ->where('persona_rol.id_persona', (int) $idPersona)
             ->where('rol.nombre_rol', 'Proveedor')
             ->countAllResults();
 
         if ($proveedorValido === 0) {
-            return redirect()->back()
-                ->withInput()
+            return redirect()->back()->withInput()
                 ->with('error', 'La persona seleccionada no está registrada como proveedor.');
         }
 
-        // Validar arrays.
         if (
             !is_array($productos) ||
             !is_array($presentaciones) ||
@@ -216,108 +183,70 @@ class CompraController extends BaseController
             count($productos) !== count($cantidades) ||
             count($productos) !== count($precios)
         ) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Debe agregar al menos un material a la compra y completar todos sus datos.');
+            return redirect()->back()->withInput()
+                ->with('error', 'Debés agregar al menos un material a la compra y completar todos sus datos.');
         }
 
-        // Validar monto del pago inicial.
-        if (
-            $montoPagado === null ||
-            $montoPagado === '' ||
-            !is_numeric($montoPagado) ||
-            (float) $montoPagado < 0
-        ) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'El monto pagado debe ser igual o mayor que cero.');
+        $montoPagado = ($montoPagadoRaw === null || trim((string) $montoPagadoRaw) === '')
+            ? 0.0
+            : parsear_monto_gs($montoPagadoRaw);
+
+        if ($montoPagado === null || $montoPagado < 0) {
+            return redirect()->back()->withInput()
+                ->with('error', 'El monto pagado debe ser un importe válido igual o mayor que cero.');
         }
 
-        $montoPagado = (float) $montoPagado;
-
+        $montoPagado = round($montoPagado, 2);
         $servicio = new InventarioService();
 
         $db->transBegin();
 
         try {
-
-            $totalCompra = 0;
+            $totalCompra = 0.0;
             $detalles = [];
 
-            /*
-            |--------------------------------------------------------------------------
-            | 1. VALIDAR Y PREPARAR LOS DETALLES
-            |--------------------------------------------------------------------------
-            */
-
             foreach ($productos as $i => $idProducto) {
-
                 $idPresentacion = $presentaciones[$i] ?? '';
-                $cantidad = $cantidades[$i] ?? '';
-                $precio = $precios[$i] ?? '';
+                $cantidad = parsear_numero_decimal($cantidades[$i] ?? null);
+                $precio = parsear_monto_gs($precios[$i] ?? null);
 
-                if (empty($idProducto)) {
-                    throw new \Exception(
-                        'Debe seleccionar un material en todas las filas.'
-                    );
+                if (empty($idProducto) || !ctype_digit((string) $idProducto)) {
+                    throw new \Exception('Debés seleccionar un material en todas las filas.');
                 }
 
-                if (empty($idPresentacion)) {
-                    throw new \Exception(
-                        'Debe seleccionar una presentación en todas las filas.'
-                    );
+                if (empty($idPresentacion) || !ctype_digit((string) $idPresentacion)) {
+                    throw new \Exception('Debés seleccionar una presentación en todas las filas.');
                 }
 
-                if (
-                    $cantidad === '' ||
-                    !is_numeric($cantidad) ||
-                    (float) $cantidad <= 0
-                ) {
-                    throw new \Exception(
-                        'La cantidad debe ser mayor que cero.'
-                    );
+                if ($cantidad === null || $cantidad <= 0) {
+                    throw new \Exception('La cantidad debe ser mayor que cero.');
                 }
 
-                if (
-                    $precio === '' ||
-                    !is_numeric($precio) ||
-                    (float) $precio < 0
-                ) {
-                    throw new \Exception(
-                        'El precio de compra ingresado no es válido.'
-                    );
+                if ($precio === null || $precio < 0) {
+                    throw new \Exception('El precio de compra ingresado no es válido.');
                 }
 
-                $producto = $this->productoModel->find($idProducto);
+                $producto = $this->productoModel->find((int) $idProducto);
 
                 if (!$producto) {
-                    throw new \Exception(
-                        'Uno de los materiales seleccionados no existe.'
-                    );
+                    throw new \Exception('Uno de los materiales seleccionados no existe.');
                 }
 
                 $presentacion = $this->presentacionModel
-                    ->where('id_presentacion', $idPresentacion)
-                    ->where('id_producto', $idProducto)
+                    ->where('id_presentacion', (int) $idPresentacion)
+                    ->where('id_producto', (int) $idProducto)
                     ->first();
 
                 if (!$presentacion) {
-                    throw new \Exception(
-                        'La presentación seleccionada no pertenece al material indicado.'
-                    );
+                    throw new \Exception('La presentación seleccionada no pertenece al material indicado.');
                 }
 
-                $cantidad = (float) $cantidad;
-                $precio = (float) $precio;
                 $factor = (float) $presentacion['factor_conversion'];
 
                 if ($factor <= 0) {
-                    throw new \Exception(
-                        'La presentación seleccionada tiene un factor de conversión inválido.'
-                    );
+                    throw new \Exception('La presentación seleccionada tiene un factor de conversión inválido.');
                 }
 
-                // La variante se toma de la presentación (no del formulario).
                 $idVariante = $servicio->resolverVariante($presentacion);
 
                 if ($idVariante === null) {
@@ -328,128 +257,84 @@ class CompraController extends BaseController
                     );
                 }
 
-                $totalCompra += $cantidad * $precio;
+                $subtotalLinea = round($cantidad * $precio, 2);
+                $totalCompra += $subtotalLinea;
 
                 $detalles[] = [
-                    'id_producto' => $idProducto,
-                    'id_variante' => $idVariante,
-                    'id_presentacion' => $idPresentacion,
-                    'cantidad' => $cantidad,
-                    'precio' => $precio,
-                    'cantidad_base' => $cantidad * $factor
+                    'id_producto'     => (int) $idProducto,
+                    'id_variante'     => $idVariante,
+                    'id_presentacion' => (int) $idPresentacion,
+                    'cantidad'        => $cantidad,
+                    'precio'          => round($precio, 2),
+                    'cantidad_base'   => round($cantidad * $factor, 2),
                 ];
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | 2. VALIDAR EL PAGO INICIAL CONTRA EL TOTAL
-            |--------------------------------------------------------------------------
-            */
+            $totalCompra = round($totalCompra, 2);
 
             if ($montoPagado > $totalCompra) {
-                throw new \Exception(
-                    'El monto pagado no puede superar el total de la compra.'
-                );
+                throw new \Exception('El monto pagado no puede superar el total de la compra.');
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | 3. REGISTRAR LA COMPRA
-            |--------------------------------------------------------------------------
-            */
-
             $idCompra = $this->compraModel->insert([
-                'id_persona' => $idPersona,
+                'id_persona'   => (int) $idPersona,
                 'fecha_compra' => $fechaCompra,
-                'total' => $totalCompra
+                'total'        => $totalCompra,
             ], true);
 
             if (!$idCompra) {
-                throw new \Exception(
-                    'No se pudo registrar la compra.'
-                );
+                throw new \Exception('No se pudo registrar la compra.');
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | 4. REGISTRAR DETALLES Y ENTRADAS AL INVENTARIO (POR VARIANTE)
-            |--------------------------------------------------------------------------
-            */
-
             foreach ($detalles as $detalle) {
-
                 if (!$db->table('detalle_compra')->insert([
-                    'id_compra' => $idCompra,
-                    'id_producto' => $detalle['id_producto'],
-                    'id_variante' => $detalle['id_variante'],
+                    'id_compra'       => $idCompra,
+                    'id_producto'     => $detalle['id_producto'],
+                    'id_variante'     => $detalle['id_variante'],
                     'id_presentacion' => $detalle['id_presentacion'],
-                    'cantidad' => $detalle['cantidad'],
-                    'precio' => $detalle['precio'],
-                    'cantidad_base' => $detalle['cantidad_base']
+                    'cantidad'        => $detalle['cantidad'],
+                    'precio'          => $detalle['precio'],
+                    'cantidad_base'   => $detalle['cantidad_base'],
                 ])) {
-                    throw new \Exception(
-                        'No se pudo registrar uno de los materiales comprados.'
-                    );
+                    throw new \Exception('No se pudo registrar uno de los materiales comprados.');
                 }
 
                 $idDetalle = $db->insertID();
 
                 if (!$db->table('movimiento_inventario')->insert([
-                    'id_producto' => $detalle['id_producto'],
-                    'id_variante' => $detalle['id_variante'],
+                    'id_producto'       => $detalle['id_producto'],
+                    'id_variante'       => $detalle['id_variante'],
                     'id_detalle_compra' => $idDetalle,
-                    'id_detalle_venta' => null,
-                    'tipo_movimiento' => 'Entrada',
-                    'cantidad' => $detalle['cantidad_base'],
-                    'fecha' => $fechaCompra
+                    'id_detalle_venta'  => null,
+                    'tipo_movimiento'   => 'Entrada',
+                    'cantidad'          => $detalle['cantidad_base'],
+                    'fecha'             => $fechaCompra,
                 ])) {
-                    throw new \Exception(
-                        'No se pudo registrar la entrada al inventario.'
-                    );
+                    throw new \Exception('No se pudo registrar la entrada al inventario.');
                 }
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | 5. REGISTRAR EL PAGO INICIAL, SI EXISTE
-            |--------------------------------------------------------------------------
-            */
-
             if ($montoPagado > 0) {
-
                 $resultadoPago = $this->pagoCompraModel->insert([
-                    'id_compra' => $idCompra,
-                    'fecha_pago' => $fechaCompra,
-                    'monto_pagado' => $montoPagado
+                    'id_compra'    => $idCompra,
+                    'fecha_pago'   => $fechaCompra,
+                    'monto_pagado' => $montoPagado,
                 ]);
 
                 if (!$resultadoPago) {
-                    throw new \Exception(
-                        'No se pudo registrar el pago inicial de la compra.'
-                    );
+                    throw new \Exception('No se pudo registrar el pago inicial de la compra.');
                 }
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | 6. CONFIRMAR TRANSACCIÓN
-            |--------------------------------------------------------------------------
-            */
-
             if ($db->transStatus() === false) {
-                throw new \Exception(
-                    'No se pudo completar la compra.'
-                );
+                throw new \Exception('No se pudo completar la compra.');
             }
 
             $db->transCommit();
-
         } catch (\Throwable $e) {
-
             $db->transRollback();
 
-            return redirect()->back()
-                ->withInput()
+            return redirect()->back()->withInput()
                 ->with('error', $e->getMessage());
         }
 
@@ -460,15 +345,13 @@ class CompraController extends BaseController
             );
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | VER DETALLE DE COMPRA
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Muestra el detalle completo de una compra, sus materiales e historial de pagos.
+     */
     public function ver($id)
     {
         $db = \Config\Database::connect();
+        $id = (int) $id;
 
         $compra = $db->table('compra c')
             ->select("
@@ -484,11 +367,7 @@ class CompraController extends BaseController
                 p.telefono,
                 p.direccion
             ")
-            ->join(
-                'persona p',
-                'p.id_persona = c.id_persona',
-                'left'
-            )
+            ->join('persona p', 'p.id_persona = c.id_persona', 'left')
             ->where('c.id_compra', $id)
             ->get()
             ->getRowArray();
@@ -510,34 +389,12 @@ class CompraController extends BaseController
                 marca.nombre_marca,
                 color.nombre_color
             ')
-            ->join(
-                'producto',
-                'producto.id_producto = detalle_compra.id_producto'
-            )
-            ->join(
-                'unidad_medida',
-                'unidad_medida.id_unidad = producto.id_unidad_base'
-            )
-            ->join(
-                'presentacion_producto',
-                'presentacion_producto.id_presentacion = detalle_compra.id_presentacion',
-                'left'
-            )
-            ->join(
-                'producto_variante',
-                'producto_variante.id_variante = detalle_compra.id_variante',
-                'left'
-            )
-            ->join(
-                'marca',
-                'marca.id_marca = producto_variante.id_marca',
-                'left'
-            )
-            ->join(
-                'color',
-                'color.id_color = producto_variante.id_color',
-                'left'
-            )
+            ->join('producto', 'producto.id_producto = detalle_compra.id_producto')
+            ->join('unidad_medida', 'unidad_medida.id_unidad = producto.id_unidad_base')
+            ->join('presentacion_producto', 'presentacion_producto.id_presentacion = detalle_compra.id_presentacion', 'left')
+            ->join('producto_variante', 'producto_variante.id_variante = detalle_compra.id_variante', 'left')
+            ->join('marca', 'marca.id_marca = producto_variante.id_marca', 'left')
+            ->join('color', 'color.id_color = producto_variante.id_color', 'left')
             ->where('detalle_compra.id_compra', $id)
             ->findAll();
 
@@ -547,36 +404,44 @@ class CompraController extends BaseController
             ->orderBy('id_pago_compra', 'ASC')
             ->findAll();
 
-        $totalPagado = 0;
+        $totalPagado = 0.0;
 
         foreach ($pagos as $pago) {
             $totalPagado += (float) $pago['monto_pagado'];
         }
 
-        $saldoPendiente = max(
-            0,
-            (float) $compra['total'] - $totalPagado
-        );
+        $saldoPendiente = max(0.0, round((float) $compra['total'] - $totalPagado, 2));
 
         return view('inventario/compras/ver', [
-            'titulo' => 'Detalle de compra',
-            'compra' => $compra,
-            'detalles' => $detalles,
-            'pagos' => $pagos,
-            'totalPagado' => $totalPagado,
-            'saldoPendiente' => $saldoPendiente
+            'titulo'         => 'Detalle de compra',
+            'compra'         => $compra,
+            'detalles'       => $detalles,
+            'pagos'          => $pagos,
+            'totalPagado'    => $totalPagado,
+            'saldoPendiente' => $saldoPendiente,
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | FORMULARIO PARA REGISTRAR UN PAGO POSTERIOR
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Muestra el formulario para registrar un pago posterior a una compra con saldo pendiente.
+     */
     public function crearPago($id)
     {
-        $compra = $this->compraModel->find($id);
+        $id = (int) $id;
+        $db = \Config\Database::connect();
+
+        $compra = $db->table('compra c')
+            ->select("
+                c.*,
+                CASE
+                    WHEN p.tipo_persona = 'Juridica' THEN p.razon_social
+                    ELSE CONCAT_WS(' ', p.nombre, p.apellido)
+                END AS proveedor
+            ", false)
+            ->join('persona p', 'p.id_persona = c.id_persona', 'left')
+            ->where('c.id_compra', $id)
+            ->get()
+            ->getRowArray();
 
         if (!$compra) {
             return redirect()->to('/compras')
@@ -584,11 +449,7 @@ class CompraController extends BaseController
         }
 
         $totalPagado = $this->obtenerTotalPagado($id);
-
-        $saldoPendiente = max(
-            0,
-            (float) $compra['total'] - $totalPagado
-        );
+        $saldoPendiente = max(0.0, round((float) $compra['total'] - $totalPagado, 2));
 
         if ($saldoPendiente <= 0) {
             return redirect()->to('/compras/ver/' . $id)
@@ -596,105 +457,83 @@ class CompraController extends BaseController
         }
 
         return view('inventario/compras/pagar', [
-            'titulo' => 'Registrar pago a proveedor',
-            'compra' => $compra,
-            'totalPagado' => $totalPagado,
-            'saldoPendiente' => $saldoPendiente
+            'titulo'         => 'Registrar pago a proveedor',
+            'compra'         => $compra,
+            'totalPagado'    => $totalPagado,
+            'saldoPendiente' => $saldoPendiente,
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | GUARDAR PAGO POSTERIOR
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Registra un abono posterior sobre una compra verificando el saldo pendiente dentro de una transacción.
+     */
     public function guardarPago()
     {
-        $idCompra = $this->request->getPost('id_compra');
-        $fechaPago = $this->request->getPost('fecha_pago');
-        $montoPagado = $this->request->getPost('monto_pagado');
+        $idCompra = (int) $this->request->getPost('id_compra');
+        $fechaPago = trim((string) $this->request->getPost('fecha_pago'));
+        $montoPagado = parsear_monto_gs($this->request->getPost('monto_pagado'));
 
-        if (empty($idCompra)) {
+        if ($idCompra <= 0) {
             return redirect()->to('/compras')
                 ->with('error', 'No se identificó la compra.');
         }
 
-        $compra = $this->compraModel->find($idCompra);
-
-        if (!$compra) {
-            return redirect()->to('/compras')
-                ->with('error', 'La compra no existe.');
+        if (!fecha_valida_ymd($fechaPago)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Debés seleccionar una fecha de pago válida.');
         }
 
-        if (
-            empty($fechaPago) ||
-            !\DateTime::createFromFormat('Y-m-d', $fechaPago)
-        ) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Debe seleccionar una fecha de pago válida.');
+        if ($montoPagado === null || $montoPagado <= 0) {
+            return redirect()->back()->withInput()
+                ->with('error', 'El monto del pago debe ser un importe válido mayor que cero.');
         }
 
-        if (
-            $montoPagado === null ||
-            $montoPagado === '' ||
-            !is_numeric($montoPagado) ||
-            (float) $montoPagado <= 0
-        ) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'El monto del pago debe ser mayor que cero.');
-        }
-
-        $montoPagado = (float) $montoPagado;
-
-        $totalPagado = $this->obtenerTotalPagado($idCompra);
-
-        $saldoPendiente = (float) $compra['total'] - $totalPagado;
-
-        if ($montoPagado > $saldoPendiente) {
-            return redirect()->back()
-                ->withInput()
-                ->with(
-                    'error',
-                    'El pago no puede superar el saldo pendiente de G. ' .
-                    number_format($saldoPendiente, 0, ',', '.')
-                );
-        }
-
+        $montoPagado = round($montoPagado, 2);
         $db = \Config\Database::connect();
-
         $db->transBegin();
 
         try {
+            // Bloquear la compra durante la verificación del saldo
+            $compra = $db->query(
+                'SELECT * FROM compra WHERE id_compra = ? FOR UPDATE',
+                [$idCompra]
+            )->getRowArray();
 
-            $resultado = $this->pagoCompraModel->insert([
-                'id_compra' => $idCompra,
-                'fecha_pago' => $fechaPago,
-                'monto_pagado' => $montoPagado
-            ]);
+            if (!$compra) {
+                $db->transRollback();
 
-            if (!$resultado) {
+                return redirect()->to('/compras')
+                    ->with('error', 'La compra no existe.');
+            }
+
+            $totalPagado = $this->obtenerTotalPagado($idCompra);
+            $saldoPendiente = round((float) $compra['total'] - $totalPagado, 2);
+
+            if ($saldoPendiente <= 0) {
+                throw new \Exception('Esta compra ya está completamente pagada.');
+            }
+
+            if ($montoPagado > $saldoPendiente) {
                 throw new \Exception(
-                    'No se pudo registrar el pago.'
+                    'El pago no puede superar el saldo pendiente de ' . formatear_gs($saldoPendiente) . '.'
                 );
             }
 
-            if ($db->transStatus() === false) {
-                throw new \Exception(
-                    'No se pudo completar el registro del pago.'
-                );
+            $resultado = $this->pagoCompraModel->insert([
+                'id_compra'    => $idCompra,
+                'fecha_pago'   => $fechaPago,
+                'monto_pagado' => $montoPagado,
+            ]);
+
+            if (!$resultado || $db->transStatus() === false) {
+                throw new \Exception('No se pudo registrar el pago.');
             }
 
             $db->transCommit();
-
         } catch (\Throwable $e) {
-
             $db->transRollback();
 
-            return redirect()->back()
-                ->withInput()
+            return redirect()->back()->withInput()
                 ->with('error', $e->getMessage());
         }
 
@@ -702,13 +541,10 @@ class CompraController extends BaseController
             ->with('success', 'Pago registrado correctamente.');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | CALCULAR TOTAL PAGADO DE UNA COMPRA
-    |--------------------------------------------------------------------------
-    */
-
-    private function obtenerTotalPagado($idCompra)
+    /**
+     * Calcula la suma total pagada hasta el momento para una compra.
+     */
+    private function obtenerTotalPagado(int $idCompra): float
     {
         $resultado = $this->pagoCompraModel
             ->selectSum('monto_pagado', 'total_pagado')

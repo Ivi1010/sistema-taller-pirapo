@@ -1,255 +1,96 @@
+<?php
+$usuario = $usuario ?? [];
+$idUsr   = (int) ($usuario['id_usuario'] ?? 0);
+?>
+<?= view('layouts/_head', ['titulo' => 'Restablecer contraseña']) ?>
 
-<!DOCTYPE html>
-<html lang="es">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Restablecer contraseña - Taller de Confección</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-        rel="stylesheet"
-    >
-
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-</head>
-
-<body class="pagina-restablecer-usuario">
+<body class="con-layout">
+<div class="taller-layout">
     <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-    <main class="contenedor-restablecer-usuario">
+    <div class="encabezado-pagina">
+        <div>
+            <span class="etiqueta-modulo">Administración</span>
+            <h1>Restablecer contraseña</h1>
+            <p>Asigná una nueva contraseña segura para la cuenta seleccionada.</p>
+        </div>
 
-        <header class="encabezado-restablecer-usuario">
-
-            <a href="<?= base_url('usuarios') ?>" class="boton-volver-restablecer">
-                <i class="bi bi-arrow-left"></i>
-                Volver a usuarios
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('usuarios') ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-arrow-left"></i> Volver
             </a>
+        </div>
+    </div>
 
-            <div class="titulo-restablecer-usuario">
+    <?= view('layouts/_alertas') ?>
 
-                <span class="etiqueta-restablecer-usuario">
-                    <i class="bi bi-shield-lock"></i>
-                    Seguridad de la cuenta
+    <section class="tarjeta-sistema tarjeta-formulario-angosta">
+        <div class="ficha-resumen mb-4">
+            <div class="ficha-identidad">
+                <span class="ficha-avatar" aria-hidden="true">
+                    <i class="bi bi-shield-key"></i>
                 </span>
-
-                <h1>Restablecer contraseña</h1>
-
-                <p>
-                    Asigná una nueva contraseña a la cuenta seleccionada.
-                </p>
-
-            </div>
-
-        </header>
-
-        <section class="tarjeta-restablecer-usuario">
-
-            <div class="encabezado-tarjeta-restablecer">
-
-                <div class="icono-tarjeta-restablecer">
-                    <i class="bi bi-key"></i>
-                </div>
-
                 <div>
-                    <h2>Nueva contraseña</h2>
-                    <p>Establecé las nuevas credenciales de acceso.</p>
+                    <small class="texto-suave">Usuario seleccionado</small>
+                    <h3 class="mb-0"><?= esc($usuario['nombre_usuario'] ?? '') ?></h3>
                 </div>
-
             </div>
+            <span class="estado-badge <?= ($usuario['estado'] ?? '') === 'Activo' ? 'estado-ok' : 'estado-error' ?>">
+                <?= esc($usuario['estado'] ?? '') ?>
+            </span>
+        </div>
 
-            <div class="usuario-restablecer">
+        <form action="<?= base_url('usuarios/actualizar-contrasena/' . $idUsr) ?>" method="post">
+            <?= csrf_field() ?>
 
-                <div class="avatar-restablecer">
-                    <i class="bi bi-person-fill"></i>
-                </div>
-
-                <div class="datos-restablecer">
-                    <small>Cuenta seleccionada</small>
-                    <strong><?= esc($usuario['nombre_usuario']) ?></strong>
-                </div>
-
-                <span class="estado-restablecer">
-                    <i class="bi bi-person-check"></i>
-                    Usuario
-                </span>
-
-            </div>
-
-            <?php if (session()->getFlashdata('errores')): ?>
-                <div class="alerta-restablecer-usuario">
-                    <i class="bi bi-exclamation-circle-fill"></i>
-
-                    <ul>
-                        <?php foreach (session()->getFlashdata('errores') as $error): ?>
-                            <li><?= esc($error) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
-
-            <?php if (session()->getFlashdata('error')): ?>
-                <div class="alerta-restablecer-usuario">
-                    <i class="bi bi-exclamation-circle-fill"></i>
-                    <span><?= esc(session()->getFlashdata('error')) ?></span>
-                </div>
-            <?php endif; ?>
-
-            <form
-                action="<?= base_url('usuarios/actualizar-contrasena/' . $usuario['id_usuario']) ?>"
-                method="POST"
-                class="formulario-restablecer-usuario"
-            >
-
-                <?= csrf_field() ?>
-
-                <div class="campo-restablecer-usuario">
-
-                    <label for="contrasena">
-                        Nueva contraseña
-                        <span>*</span>
-                    </label>
-
-                    <div class="input-restablecer-usuario">
-                        <i class="bi bi-lock"></i>
-
-                        <input
-                            type="password"
-                            id="contrasena"
-                            name="contrasena"
-                            minlength="8"
-                            placeholder="Ingresá la nueva contraseña"
-                            autocomplete="new-password"
-                            required
-                        >
-
-                        <button
-                            class="boton-ver-restablecer"
-                            type="button"
-                            id="mostrarContrasena"
-                            aria-label="Mostrar contraseña"
-                        >
-                            <i class="bi bi-eye" id="iconoContrasena"></i>
+            <div class="grid-formulario">
+                <div class="campo-grupo">
+                    <label for="contrasena">Nueva contraseña <span class="requerido">*</span></label>
+                    <div class="input-con-boton">
+                        <input type="password"
+                               id="contrasena"
+                               name="contrasena"
+                               minlength="6"
+                               autocomplete="new-password"
+                               placeholder="Mínimo 6 caracteres"
+                               required>
+                        <button type="button"
+                                class="boton-ojito js-toggle-password"
+                                data-target="#contrasena"
+                                aria-label="Mostrar u ocultar nueva contraseña">
+                            <i class="bi bi-eye"></i>
                         </button>
                     </div>
-
-                    <small>
-                        La contraseña debe contener al menos 8 caracteres.
-                    </small>
-
                 </div>
 
-                <div class="campo-restablecer-usuario">
-
-                    <label for="confirmar_contrasena">
-                        Confirmar nueva contraseña
-                        <span>*</span>
-                    </label>
-
-                    <div class="input-restablecer-usuario">
-                        <i class="bi bi-lock-fill"></i>
-
-                        <input
-                            type="password"
-                            id="confirmar_contrasena"
-                            name="confirmar_contrasena"
-                            minlength="8"
-                            placeholder="Repetí la nueva contraseña"
-                            autocomplete="new-password"
-                            required
-                        >
-
-                        <button
-                            class="boton-ver-restablecer"
-                            type="button"
-                            id="mostrarConfirmacion"
-                            aria-label="Mostrar confirmación"
-                        >
-                            <i class="bi bi-eye" id="iconoConfirmacion"></i>
+                <div class="campo-grupo">
+                    <label for="confirmar_contrasena">Confirmar nueva contraseña <span class="requerido">*</span></label>
+                    <div class="input-con-boton">
+                        <input type="password"
+                               id="confirmar_contrasena"
+                               name="confirmar_contrasena"
+                               minlength="6"
+                               autocomplete="new-password"
+                               placeholder="Repetí la contraseña"
+                               required>
+                        <button type="button"
+                                class="boton-ojito js-toggle-password"
+                                data-target="#confirmar_contrasena"
+                                aria-label="Mostrar u ocultar confirmación">
+                            <i class="bi bi-eye"></i>
                         </button>
                     </div>
-
-                    <small>
-                        Ingresá nuevamente la contraseña para verificarla.
-                    </small>
-
                 </div>
+            </div>
 
-                <div class="aviso-restablecer-usuario">
-                    <i class="bi bi-info-circle"></i>
-                    <span>Al guardar, la nueva contraseña reemplazará la anterior.</span>
-                </div>
+            <div class="barra-acciones-form">
+                <a href="<?= base_url('usuarios') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+                <button type="submit" class="btn-taller btn-taller-primario">
+                    <i class="bi bi-check-circle"></i> Actualizar contraseña
+                </button>
+            </div>
+        </form>
+    </section>
 
-                <div class="acciones-restablecer-usuario">
-
-                    <a href="<?= base_url('usuarios') ?>" class="boton-cancelar-restablecer">
-                        Cancelar
-                    </a>
-
-                    <button type="submit" class="boton-guardar-restablecer">
-                        <i class="bi bi-check2-circle"></i>
-                        Guardar nueva contraseña
-                    </button>
-
-                </div>
-
-            </form>
-
-        </section>
-
-        <footer class="pie-restablecer-usuario">
-            <i class="bi bi-shield-check"></i>
-            Administración segura de cuentas del sistema
-        </footer>
-
-    </main>
-
-    <script>
-        function configurarOjito(idCampo, idBoton, idIcono) {
-            const campo = document.getElementById(idCampo);
-            const boton = document.getElementById(idBoton);
-            const icono = document.getElementById(idIcono);
-
-            boton.addEventListener('click', function () {
-                const mostrar = campo.type === 'password';
-
-                campo.type = mostrar ? 'text' : 'password';
-
-                icono.classList.toggle('bi-eye', !mostrar);
-                icono.classList.toggle('bi-eye-slash', mostrar);
-
-                boton.setAttribute(
-                    'aria-label',
-                    mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                );
-            });
-        }
-
-        configurarOjito('contrasena', 'mostrarContrasena', 'iconoContrasena');
-
-        configurarOjito(
-            'confirmar_contrasena',
-            'mostrarConfirmacion',
-            'iconoConfirmacion'
-        );
-
-        document.querySelector('.formulario-restablecer-usuario').addEventListener('submit', function (evento) {
-            const contrasena = document.getElementById('contrasena').value;
-            const confirmacion = document.getElementById('confirmar_contrasena').value;
-
-            if (contrasena !== confirmacion) {
-                evento.preventDefault();
-                alert('Las contraseñas no coinciden.');
-            }
-        });
-    </script>
-
-</body>
-</html>
+<?= view('layouts/_pie') ?>

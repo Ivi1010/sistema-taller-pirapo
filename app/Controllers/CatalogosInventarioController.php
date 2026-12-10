@@ -3,10 +3,16 @@
 namespace App\Controllers;
 
 use App\Models\CategoriaProductoModel;
-use App\Models\UnidadMedidaModel;
-use App\Models\MarcaModel;
 use App\Models\ColorModel;
+use App\Models\MarcaModel;
+use App\Models\UnidadMedidaModel;
 
+/**
+ * Controlador unificado de catálogos del inventario.
+ *
+ * Centraliza la consulta (para roles autorizados) y la gestión CRUD
+ * (exclusiva del Administrador) de categorías, unidades de medida, marcas y colores.
+ */
 class CatalogosInventarioController extends BaseController
 {
     protected $categoriaModel;
@@ -22,95 +28,68 @@ class CatalogosInventarioController extends BaseController
         $this->colorModel = new ColorModel();
     }
 
-    // =====================================================
-    // MOSTRAR CATÁLOGOS DEL INVENTARIO
-    // =====================================================
-
-    public function index()
+    /**
+     * Redirige rutas heredadas (/inventario/categorias, /unidades, /marcas, /colores)
+     * hacia la pestaña correspondiente en el panel unificado de catálogos.
+     */
+    public function redirigir(string $tab = 'categoria')
     {
-        $data = [
-            'titulo' => 'Catálogos del inventario',
+        $tabsValidos = ['categoria', 'unidad', 'marca', 'color'];
+        $tabDestino = in_array($tab, $tabsValidos, true) ? $tab : 'categoria';
 
-            'categorias' => $this->categoriaModel
-                ->orderBy('nombre_categoria', 'ASC')
-                ->findAll(),
-
-            'unidades' => $this->unidadModel
-                ->orderBy('nombre_unidad', 'ASC')
-                ->findAll(),
-
-            'marcas' => $this->marcaModel
-                ->orderBy('nombre_marca', 'ASC')
-                ->findAll(),
-
-            'colores' => $this->colorModel
-                ->orderBy('nombre_color', 'ASC')
-                ->findAll(),
-
-            'tipoEdicion' => null,
-            'editar' => null
-        ];
-
-        return view('inventario/catalogos/index', $data);
+        return redirect()->to(site_url('inventario/catalogos?tab=' . $tabDestino));
     }
 
-    // =====================================================
-    // MOSTRAR REGISTRO PARA EDICIÓN
-    // =====================================================
+    /**
+     * Muestra la vista principal de catálogos del inventario.
+     */
+    public function index()
+    {
+        $tabParam = (string) ($this->request->getGet('tab') ?? 'categoria');
+        $tabsValidos = ['categoria', 'unidad', 'marca', 'color'];
+        $tabInicial = in_array($tabParam, $tabsValidos, true) ? $tabParam : 'categoria';
 
+        return view('inventario/catalogos/index', [
+            'titulo'      => 'Catálogos del inventario',
+            'categorias'  => $this->categoriaModel->orderBy('nombre_categoria', 'ASC')->findAll(),
+            'unidades'    => $this->unidadModel->orderBy('nombre_unidad', 'ASC')->findAll(),
+            'marcas'      => $this->marcaModel->orderBy('nombre_marca', 'ASC')->findAll(),
+            'colores'     => $this->colorModel->orderBy('nombre_color', 'ASC')->findAll(),
+            'tipoEdicion' => null,
+            'editar'      => null,
+            'tabInicial'  => $tabInicial,
+        ]);
+    }
+
+    /**
+     * Carga la vista de catálogos con el registro seleccionado en modo edición.
+     */
     private function mostrarEdicion(string $tipo, $id)
     {
         $modelos = [
-            'categoria' => [
-                'modelo' => $this->categoriaModel,
-                'campoId' => 'id_categoria'
-            ],
-            'unidad' => [
-                'modelo' => $this->unidadModel,
-                'campoId' => 'id_unidad'
-            ],
-            'marca' => [
-                'modelo' => $this->marcaModel,
-                'campoId' => 'id_marca'
-            ],
-            'color' => [
-                'modelo' => $this->colorModel,
-                'campoId' => 'id_color'
-            ]
+            'categoria' => ['modelo' => $this->categoriaModel, 'campoId' => 'id_categoria'],
+            'unidad'    => ['modelo' => $this->unidadModel, 'campoId' => 'id_unidad'],
+            'marca'     => ['modelo' => $this->marcaModel, 'campoId' => 'id_marca'],
+            'color'     => ['modelo' => $this->colorModel, 'campoId' => 'id_color'],
         ];
 
-        $registro = $modelos[$tipo]['modelo']->find($id);
+        $registro = $modelos[$tipo]['modelo']->find((int) $id);
 
         if (!$registro) {
-            return redirect()
-                ->to('/inventario/catalogos')
+            return redirect()->to('/inventario/catalogos?tab=' . $tipo)
                 ->with('error', 'El registro solicitado no existe.');
         }
 
-        $data = [
-            'titulo' => 'Catálogos del inventario',
-
-            'categorias' => $this->categoriaModel
-                ->orderBy('nombre_categoria', 'ASC')
-                ->findAll(),
-
-            'unidades' => $this->unidadModel
-                ->orderBy('nombre_unidad', 'ASC')
-                ->findAll(),
-
-            'marcas' => $this->marcaModel
-                ->orderBy('nombre_marca', 'ASC')
-                ->findAll(),
-
-            'colores' => $this->colorModel
-                ->orderBy('nombre_color', 'ASC')
-                ->findAll(),
-
+        return view('inventario/catalogos/index', [
+            'titulo'      => 'Catálogos del inventario',
+            'categorias'  => $this->categoriaModel->orderBy('nombre_categoria', 'ASC')->findAll(),
+            'unidades'    => $this->unidadModel->orderBy('nombre_unidad', 'ASC')->findAll(),
+            'marcas'      => $this->marcaModel->orderBy('nombre_marca', 'ASC')->findAll(),
+            'colores'     => $this->colorModel->orderBy('nombre_color', 'ASC')->findAll(),
             'tipoEdicion' => $tipo,
-            'editar' => $registro
-        ];
-
-        return view('inventario/catalogos/index', $data);
+            'editar'      => $registro,
+            'tabInicial'  => $tipo,
+        ]);
     }
 
     // =====================================================
@@ -126,11 +105,12 @@ class CatalogosInventarioController extends BaseController
     {
         return $this->guardarRegistro(
             $this->categoriaModel,
-            [
-                'nombre_categoria'
-            ],
-            '/inventario/catalogos',
-            'Categoría'
+            ['nombre_categoria'],
+            '/inventario/catalogos?tab=categoria',
+            'Categoría',
+            [],
+            [],
+            ['nombre_categoria' => 50]
         );
     }
 
@@ -139,12 +119,12 @@ class CatalogosInventarioController extends BaseController
         return $this->actualizarRegistro(
             $this->categoriaModel,
             $id,
-            [
-                'nombre_categoria'
-            ],
+            ['nombre_categoria'],
             'id_categoria',
-            '/inventario/catalogos',
-            'Categoría'
+            '/inventario/catalogos?tab=categoria',
+            'Categoría',
+            [],
+            ['nombre_categoria' => 50]
         );
     }
 
@@ -161,15 +141,12 @@ class CatalogosInventarioController extends BaseController
     {
         return $this->guardarRegistro(
             $this->unidadModel,
-            [
-                'nombre_unidad',
-                'abreviatura'
-            ],
-            '/inventario/catalogos',
+            ['nombre_unidad', 'abreviatura'],
+            '/inventario/catalogos?tab=unidad',
             'Unidad de medida',
-            [
-                'estado' => 'Activo'
-            ]
+            ['estado' => 'Activo'],
+            [],
+            ['nombre_unidad' => 50, 'abreviatura' => 10]
         );
     }
 
@@ -178,36 +155,29 @@ class CatalogosInventarioController extends BaseController
         return $this->actualizarRegistro(
             $this->unidadModel,
             $id,
-            [
-                'nombre_unidad',
-                'abreviatura'
-            ],
+            ['nombre_unidad', 'abreviatura'],
             'id_unidad',
-            '/inventario/catalogos',
-            'Unidad de medida'
+            '/inventario/catalogos?tab=unidad',
+            'Unidad de medida',
+            [],
+            ['nombre_unidad' => 50, 'abreviatura' => 10]
         );
     }
 
     public function cambiarEstadoUnidad($id)
     {
-        $unidad = $this->unidadModel->find($id);
+        $unidad = $this->unidadModel->find((int) $id);
 
         if (!$unidad) {
-            return redirect()
-                ->to('/inventario/catalogos')
+            return redirect()->to('/inventario/catalogos?tab=unidad')
                 ->with('error', 'La unidad de medida no existe.');
         }
 
-        $nuevoEstado = $unidad['estado'] === 'Activo'
-            ? 'Inactivo'
-            : 'Activo';
+        $nuevoEstado = $unidad['estado'] === 'Activo' ? 'Inactivo' : 'Activo';
 
-        $this->unidadModel->update($id, [
-            'estado' => $nuevoEstado
-        ]);
+        $this->unidadModel->update((int) $id, ['estado' => $nuevoEstado]);
 
-        return redirect()
-            ->to('/inventario/catalogos')
+        return redirect()->to('/inventario/catalogos?tab=unidad')
             ->with('success', 'Estado de la unidad actualizado correctamente.');
     }
 
@@ -224,14 +194,12 @@ class CatalogosInventarioController extends BaseController
     {
         return $this->guardarRegistro(
             $this->marcaModel,
-            [
-                'nombre_marca'
-            ],
-            '/inventario/catalogos',
+            ['nombre_marca'],
+            '/inventario/catalogos?tab=marca',
             'Marca',
-            [
-                'estado' => 1
-            ]
+            ['estado' => 1],
+            [],
+            ['nombre_marca' => 80]
         );
     }
 
@@ -240,12 +208,12 @@ class CatalogosInventarioController extends BaseController
         return $this->actualizarRegistro(
             $this->marcaModel,
             $id,
-            [
-                'nombre_marca'
-            ],
+            ['nombre_marca'],
             'id_marca',
-            '/inventario/catalogos',
-            'Marca'
+            '/inventario/catalogos?tab=marca',
+            'Marca',
+            [],
+            ['nombre_marca' => 80]
         );
     }
 
@@ -254,8 +222,8 @@ class CatalogosInventarioController extends BaseController
         return $this->cambiarEstadoNumerico(
             $this->marcaModel,
             $id,
-            'id_marca',
-            'Marca'
+            'Marca',
+            'marca'
         );
     }
 
@@ -272,18 +240,12 @@ class CatalogosInventarioController extends BaseController
     {
         return $this->guardarRegistro(
             $this->colorModel,
-            [
-                'nombre_color',
-                'codigo_hex'
-            ],
-            '/inventario/catalogos',
+            ['nombre_color', 'codigo_hex'],
+            '/inventario/catalogos?tab=color',
             'Color',
-            [
-                'estado' => 1
-            ],
-            [
-                'codigo_hex'
-            ]
+            ['estado' => 1],
+            ['codigo_hex'],
+            ['nombre_color' => 50, 'codigo_hex' => 7]
         );
     }
 
@@ -292,16 +254,12 @@ class CatalogosInventarioController extends BaseController
         return $this->actualizarRegistro(
             $this->colorModel,
             $id,
-            [
-                'nombre_color',
-                'codigo_hex'
-            ],
+            ['nombre_color', 'codigo_hex'],
             'id_color',
-            '/inventario/catalogos',
+            '/inventario/catalogos?tab=color',
             'Color',
-            [
-                'codigo_hex'
-            ]
+            ['codigo_hex'],
+            ['nombre_color' => 50, 'codigo_hex' => 7]
         );
     }
 
@@ -310,22 +268,26 @@ class CatalogosInventarioController extends BaseController
         return $this->cambiarEstadoNumerico(
             $this->colorModel,
             $id,
-            'id_color',
-            'Color'
+            'Color',
+            'color'
         );
     }
 
     // =====================================================
-    // GUARDAR REGISTRO GENERAL
+    // MÉTODOS AUXILIARES CRUD
     // =====================================================
 
+    /**
+     * Valida obligatorios, longitudes, formato hexadecimal y unicidad antes de insertar.
+     */
     private function guardarRegistro(
         $model,
         array $campos,
         string $ruta,
         string $nombre,
         array $adicionales = [],
-        array $opcionales = []
+        array $opcionales = [],
+        array $longitudes = []
     ) {
         $datos = [];
 
@@ -333,10 +295,13 @@ class CatalogosInventarioController extends BaseController
             $valor = trim((string) $this->request->getPost($campo));
 
             if ($valor === '' && !in_array($campo, $opcionales, true)) {
-                return redirect()
-                    ->back()
-                    ->withInput()
+                return redirect()->back()->withInput()
                     ->with('error', 'Todos los campos obligatorios deben completarse.');
+            }
+
+            if ($valor !== '' && isset($longitudes[$campo]) && mb_strlen($valor, 'UTF-8') > $longitudes[$campo]) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Uno de los campos supera la longitud máxima permitida (' . $longitudes[$campo] . ' caracteres).');
             }
 
             $datos[$campo] = $valor !== '' ? $valor : null;
@@ -348,18 +313,14 @@ class CatalogosInventarioController extends BaseController
             }
 
             if ($model->where($campo, $datos[$campo])->first()) {
-                return redirect()
-                    ->back()
-                    ->withInput()
+                return redirect()->back()->withInput()
                     ->with('error', 'Ya existe un registro con ese dato.');
             }
         }
 
         if (isset($datos['codigo_hex']) && $datos['codigo_hex'] !== null) {
             if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $datos['codigo_hex'])) {
-                return redirect()
-                    ->back()
-                    ->withInput()
+                return redirect()->back()->withInput()
                     ->with('error', 'El código de color debe tener el formato #RRGGBB.');
             }
         }
@@ -369,21 +330,17 @@ class CatalogosInventarioController extends BaseController
         try {
             $model->insert($datos);
         } catch (\CodeIgniter\Database\Exceptions\DatabaseException $e) {
-            return redirect()
-                ->back()
-                ->withInput()
+            return redirect()->back()->withInput()
                 ->with('error', 'No se pudo registrar. Verificá que los datos no estén duplicados.');
         }
 
-        return redirect()
-            ->to($ruta)
+        return redirect()->to($ruta)
             ->with('success', $nombre . ' registrado correctamente.');
     }
 
-    // =====================================================
-    // ACTUALIZAR REGISTRO GENERAL
-    // =====================================================
-
+    /**
+     * Valida obligatorios, longitudes, formato hexadecimal y unicidad antes de actualizar.
+     */
     private function actualizarRegistro(
         $model,
         $id,
@@ -391,13 +348,14 @@ class CatalogosInventarioController extends BaseController
         string $campoId,
         string $ruta,
         string $nombre,
-        array $opcionales = []
+        array $opcionales = [],
+        array $longitudes = []
     ) {
+        $id = (int) $id;
         $registro = $model->find($id);
 
         if (!$registro) {
-            return redirect()
-                ->to($ruta)
+            return redirect()->to($ruta)
                 ->with('error', 'El registro no existe.');
         }
 
@@ -407,10 +365,13 @@ class CatalogosInventarioController extends BaseController
             $valor = trim((string) $this->request->getPost($campo));
 
             if ($valor === '' && !in_array($campo, $opcionales, true)) {
-                return redirect()
-                    ->back()
-                    ->withInput()
+                return redirect()->back()->withInput()
                     ->with('error', 'Todos los campos obligatorios deben completarse.');
+            }
+
+            if ($valor !== '' && isset($longitudes[$campo]) && mb_strlen($valor, 'UTF-8') > $longitudes[$campo]) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Uno de los campos supera la longitud máxima permitida (' . $longitudes[$campo] . ' caracteres).');
             }
 
             $datos[$campo] = $valor !== '' ? $valor : null;
@@ -427,18 +388,14 @@ class CatalogosInventarioController extends BaseController
                 ->first();
 
             if ($existe) {
-                return redirect()
-                    ->back()
-                    ->withInput()
+                return redirect()->back()->withInput()
                     ->with('error', 'Otro registro ya utiliza ese dato.');
             }
         }
 
         if (isset($datos['codigo_hex']) && $datos['codigo_hex'] !== null) {
             if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $datos['codigo_hex'])) {
-                return redirect()
-                    ->back()
-                    ->withInput()
+                return redirect()->back()->withInput()
                     ->with('error', 'El código de color debe tener el formato #RRGGBB.');
             }
         }
@@ -446,43 +403,31 @@ class CatalogosInventarioController extends BaseController
         try {
             $model->update($id, $datos);
         } catch (\CodeIgniter\Database\Exceptions\DatabaseException $e) {
-            return redirect()
-                ->back()
-                ->withInput()
+            return redirect()->back()->withInput()
                 ->with('error', 'No se pudo actualizar. Verificá que los datos no estén duplicados.');
         }
 
-        return redirect()
-            ->to($ruta)
+        return redirect()->to($ruta)
             ->with('success', $nombre . ' actualizado correctamente.');
     }
 
-    // =====================================================
-    // ACTIVAR / DESACTIVAR MARCAS Y COLORES
-    // =====================================================
-
-    private function cambiarEstadoNumerico(
-        $model,
-        $id,
-        string $campoId,
-        string $nombre
-    ) {
+    /**
+     * Alterna el estado booleano (1 / 0) de marcas y colores.
+     */
+    private function cambiarEstadoNumerico($model, $id, string $nombre, string $tab)
+    {
+        $id = (int) $id;
         $registro = $model->find($id);
 
         if (!$registro) {
-            return redirect()
-                ->to('/inventario/catalogos')
+            return redirect()->to('/inventario/catalogos?tab=' . $tab)
                 ->with('error', $nombre . ' no existe.');
         }
 
         $nuevoEstado = (int) $registro['estado'] === 1 ? 0 : 1;
+        $model->update($id, ['estado' => $nuevoEstado]);
 
-        $model->update($id, [
-            'estado' => $nuevoEstado
-        ]);
-
-        return redirect()
-            ->to('/inventario/catalogos')
+        return redirect()->to('/inventario/catalogos?tab=' . $tab)
             ->with('success', 'Estado de ' . strtolower($nombre) . ' actualizado correctamente.');
     }
 }

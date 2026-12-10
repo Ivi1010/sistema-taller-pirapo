@@ -74,13 +74,13 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
-            // 'honeypot',
-            // 'csrf',
-            // 'invalidchars',
+            // Protección global contra Cross-Site Request Forgery (CSRF) y caracteres inválidos
+            'csrf',
+            'invalidchars',
         ],
         'after' => [
-            // 'honeypot',
-            // 'secureheaders',
+            // Cabeceras HTTP de seguridad (X-Frame-Options, nosniff, Referrer-Policy)
+            'secureheaders',
         ],
     ];
 

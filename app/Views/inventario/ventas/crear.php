@@ -1,81 +1,69 @@
 <?php
-$personas = $personas ?? [];
-$productos = $productos ?? [];
-$presentaciones = $presentaciones ?? [];
-$titulo = $titulo ?? 'Registrar venta';
-
-// Datos que usa validaciones.js. Cada presentación puede traer, además:
-//   id_variante, variante (texto: marca · color · código) y stock (en la unidad de control).
-$datosJs = json_encode(
-    ['presentaciones' => $presentaciones],
-    JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR
-);
+$personas        = $personas ?? [];
+$productos       = $productos ?? [];
+$presentaciones  = $presentaciones ?? [];
+$reglasDescuento = $reglasDescuento ?? [];
+$categoriasMap   = [];
+foreach ($productos as $prodItem) {
+    $categoriasMap[(string) $prodItem['id_producto']] = (string) ($prodItem['id_categoria'] ?? '');
+}
+$datosJs = json_encode([
+    'presentaciones'  => $presentaciones,
+    'categorias'      => $categoriasMap,
+    'reglasDescuento' => $reglasDescuento,
+], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($titulo) ?></title>
+<?= view('layouts/_head', ['titulo' => $titulo ?? 'Registrar venta', 'extraCss' => ['assets/css/inventario.css', 'assets/css/transacciones.css']]) ?>
 
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/transacciones.css') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-<body>
-
-<?= view('layouts/_barra_superior') ?>
-<?= view('layouts/_menu') ?>
-
-<main class="contenedor inv-pagina">
-
-    <div class="inv-encabezado">
+    <div class="encabezado-pagina">
         <div>
-            <span class="inv-etiqueta">INVENTARIO</span>
+            <span class="etiqueta-modulo">Ventas</span>
             <h1>Registrar venta</h1>
-            <p class="inv-subtitulo-pagina">
-                La venta descuenta stock de la variante elegida, según lo que equivale cada presentación.
-            </p>
+            <p>Seleccioná al cliente, la condición de pago y los productos vendidos verificando el stock disponible.</p>
         </div>
 
-        <div class="inv-acciones-cab">
-            <a href="<?= base_url('ventas') ?>" class="inv-btn">
-                <i class="bi bi-arrow-left"></i> Volver al listado
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('ventas') ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-arrow-left"></i> Volver
             </a>
         </div>
     </div>
 
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
-    <?php endif; ?>
+    <?= view('layouts/_alertas') ?>
 
-    <form action="<?= base_url('ventas/guardar') ?>" method="post" id="formVenta">
-
+    <form action="<?= base_url('ventas/guardar') ?>" method="post" id="formVenta" data-sin-validacion>
         <?= csrf_field() ?>
 
-        <!-- 1. DATOS DE LA VENTA -->
         <section class="inv-card">
             <div class="inv-card-cab">
                 <span class="inv-paso">1</span>
                 <div>
                     <h2>Datos de la venta</h2>
-                    <p>Cliente, fecha y forma de pago.</p>
+                    <p>Si el pago queda pendiente, el sistema generará una cuenta por cobrar automáticamente.</p>
                 </div>
             </div>
 
             <div class="inv-grid">
-
-                <div class="inv-campo">
-                    <label for="id_persona">Cliente <span class="inv-obligatorio">*</span></label>
-                    <select name="id_persona" id="id_persona" required>
-                        <option value="">Seleccionar cliente</option>
+                <div class="inv-campo inv-campo-ancho">
+                    <label for="id_persona">Cliente / Alumna <span class="inv-obligatorio">*</span></label>
+                    <select id="id_persona" name="id_persona" required>
+                        <option value="">Seleccionar cliente...</option>
                         <?php foreach ($personas as $persona): ?>
+                            <?php
+                            $esJur = (($persona['tipo_persona'] ?? 'Fisica') === 'Juridica');
+                            $nombreCli = $esJur
+                                ? (string) ($persona['razon_social'] ?? '')
+                                : trim((string) (($persona['nombre'] ?? '') . ' ' . ($persona['apellido'] ?? '')));
+                            $docCli = $esJur ? ($persona['ruc'] ?? '') : ($persona['cedula'] ?? '');
+                            ?>
                             <option value="<?= esc($persona['id_persona']) ?>"
                                 <?= (string) old('id_persona') === (string) $persona['id_persona'] ? 'selected' : '' ?>>
-                                <?= esc(trim(($persona['nombre'] ?? '') . ' ' . ($persona['apellido'] ?? ''))) ?>
-                                <?= !empty($persona['cedula']) ? ' — ' . esc($persona['cedula']) : '' ?>
+                                <?= esc($nombreCli) ?><?= $docCli !== '' ? ' — ' . esc(($esJur ? 'RUC: ' : 'CI: ') . $docCli) : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -83,111 +71,110 @@ $datosJs = json_encode(
 
                 <div class="inv-campo">
                     <label for="fecha_venta">Fecha de venta <span class="inv-obligatorio">*</span></label>
-                    <input type="date" name="fecha_venta" id="fecha_venta"
-                           value="<?= esc(old('fecha_venta', date('Y-m-d'))) ?>" required>
+                    <input type="date"
+                           id="fecha_venta"
+                           name="fecha_venta"
+                           value="<?= esc(old('fecha_venta', date('Y-m-d'))) ?>"
+                           required>
                 </div>
 
                 <div class="inv-campo">
                     <label for="estado_pago">Estado del pago <span class="inv-obligatorio">*</span></label>
-                    <select name="estado_pago" id="estado_pago" required>
-                        <option value="Pagado" <?= old('estado_pago') === 'Pagado' ? 'selected' : '' ?>>Pagado</option>
-                        <option value="Pendiente" <?= old('estado_pago') === 'Pendiente' ? 'selected' : '' ?>>Pendiente (a crédito)</option>
+                    <select id="estado_pago" name="estado_pago" required>
+                        <option value="Pagado" <?= old('estado_pago') === 'Pagado' ? 'selected' : '' ?>>Pagado (Contado)</option>
+                        <option value="Pendiente" <?= old('estado_pago') === 'Pendiente' ? 'selected' : '' ?>>Pendiente (A crédito)</option>
                     </select>
-                    <span class="inv-ayuda">Si queda pendiente, se genera una cuenta por cobrar.</span>
                 </div>
-
             </div>
         </section>
 
-        <!-- 2. PRODUCTOS VENDIDOS -->
         <section class="inv-card">
             <div class="inv-card-cab">
                 <span class="inv-paso">2</span>
                 <div>
                     <h2>Productos vendidos</h2>
-                    <p>Elegí el producto y la presentación. El precio se completa solo.</p>
+                    <p>El precio unitario y el descuento de stock se calculan según la presentación elegida.</p>
                 </div>
 
-                <button type="button" class="inv-btn" id="btnAgregarLinea">
-                    <i class="bi bi-plus-lg"></i> Agregar producto
+                <button type="button" class="btn-taller btn-taller-suave btn-taller-sm" id="btn-agregar-linea">
+                    <i class="bi bi-plus-circle"></i> Agregar producto
                 </button>
             </div>
 
             <div id="lineas" class="tx-lineas"></div>
 
+            <div id="aviso-descuento" class="tx-aviso-descuento" hidden></div>
+
             <div class="tx-total">
                 <span>Total de la venta</span>
-                <strong id="total-texto">Gs. 0</strong>
+                <strong id="total-general">Gs. 0</strong>
             </div>
         </section>
 
         <div class="inv-barra-guardar">
-            <a href="<?= base_url('ventas') ?>" class="inv-btn">Cancelar</a>
-            <button type="submit" class="inv-btn inv-btn-primario">
+            <a href="<?= base_url('ventas') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+            <button type="submit" class="btn-taller btn-taller-primario">
                 <i class="bi bi-check-circle"></i> Guardar venta
             </button>
         </div>
-
     </form>
 
-</main>
+    <template id="plantilla-linea">
+        <div class="tx-linea js-linea">
+            <div class="inv-campo">
+                <label>Producto</label>
+                <select name="id_producto[]" class="js-producto" required>
+                    <option value="">Seleccionar producto</option>
+                    <?php foreach ($productos as $producto): ?>
+                        <option value="<?= esc($producto['id_producto']) ?>"
+                                data-unidad="<?= esc($producto['abreviatura'] ?? ($producto['nombre_unidad'] ?? '')) ?>">
+                            <?= esc($producto['nombre_producto']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <span class="tx-info js-info-unidad"></span>
+            </div>
 
-<!-- Modelo de una línea de venta (lo copia validaciones.js) -->
-<template id="plantilla-linea">
-    <div class="tx-linea js-linea">
+            <div class="inv-campo">
+                <label>Presentación</label>
+                <select name="id_presentacion[]" class="js-presentacion" required>
+                    <option value="">Primero elegí el producto</option>
+                </select>
+                <input type="hidden" name="id_variante[]" class="js-variante">
+                <span class="tx-info js-info-stock"></span>
+                <span class="tx-aviso tx-aviso-error js-aviso"></span>
+            </div>
 
-        <div class="inv-campo">
-            <label>Producto</label>
-            <select name="id_producto[]" class="js-producto" required>
-                <option value="">Seleccionar producto</option>
-                <?php foreach ($productos as $producto): ?>
-                    <option value="<?= esc($producto['id_producto']) ?>"
-                            data-unidad="<?= esc($producto['abreviatura'] ?? ($producto['nombre_unidad'] ?? '')) ?>">
-                        <?= esc($producto['nombre_producto']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-            <span class="tx-info js-info-unidad"></span>
+            <div class="inv-campo">
+                <label>Cantidad</label>
+                <input type="number"
+                       name="cantidad[]"
+                       class="js-cantidad"
+                       min="0.01"
+                       step="0.01"
+                       placeholder="0"
+                       required>
+                <span class="tx-info js-info-conversion"></span>
+            </div>
+
+            <div class="inv-campo">
+                <label>Precio unitario</label>
+                <input type="text" class="js-precio-texto" placeholder="Gs. 0" readonly tabindex="-1">
+            </div>
+
+            <div class="inv-campo">
+                <label>Subtotal</label>
+                <span class="tx-subtotal js-subtotal">Gs. 0</span>
+            </div>
+
+            <div class="tx-linea-accion">
+                <button type="button" class="inv-btn-icono js-quitar" title="Quitar producto">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
         </div>
+    </template>
 
-        <div class="inv-campo">
-            <label>Presentación</label>
-            <select name="id_presentacion[]" class="js-presentacion" required>
-                <option value="">Primero elegí el producto</option>
-            </select>
-            <input type="hidden" name="id_variante[]" class="js-variante">
-            <span class="tx-info js-info-stock"></span>
-            <span class="tx-aviso tx-aviso-error js-aviso"></span>
-        </div>
+    <script type="application/json" id="datos-transaccion"><?= $datosJs ?></script>
 
-        <div class="inv-campo">
-            <label>Cantidad</label>
-            <input type="number" name="cantidad[]" class="js-cantidad"
-                   min="0.01" step="0.01" placeholder="0" required>
-            <span class="tx-info js-info-conversion"></span>
-        </div>
-
-        <div class="inv-campo">
-            <label>Precio unitario</label>
-            <input type="text" class="js-precio-texto" placeholder="Gs. 0" readonly tabindex="-1">
-        </div>
-
-        <div class="inv-campo">
-            <label>Subtotal</label>
-            <span class="tx-subtotal js-subtotal">Gs. 0</span>
-        </div>
-
-        <div class="tx-linea-accion">
-            <button type="button" class="inv-btn-icono js-quitar" title="Quitar producto">
-                <i class="bi bi-trash"></i>
-            </button>
-        </div>
-
-    </div>
-</template>
-
-<script type="application/json" id="datos-formulario"><?= $datosJs ?></script>
-<script src="<?= base_url('assets/js/validaciones.js') ?>"></script>
-
-</body>
-</html>
+<?= view('layouts/_pie', ['extraJs' => ['assets/js/transacciones.js']]) ?>

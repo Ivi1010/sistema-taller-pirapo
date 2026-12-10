@@ -1,187 +1,89 @@
+<?php
+$usuario = $usuario ?? [];
+$roles   = $roles ?? [];
+$idUsr   = (int) ($usuario['id_usuario'] ?? 0);
+?>
+<?= view('layouts/_head', ['titulo' => 'Editar usuario']) ?>
 
-<!DOCTYPE html>
-<html lang="es">
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <div class="encabezado-pagina">
+        <div>
+            <span class="etiqueta-modulo">Administración</span>
+            <h1>Editar usuario</h1>
+            <p>Actualizá el nombre de usuario, el rol asignado o el estado de acceso.</p>
+        </div>
 
-    <title>Editar usuario - Taller de Confección</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-        rel="stylesheet"
-    >
-
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-</head>
-
-<body class="pagina-editar-usuario">
-        <?= view('layouts/_menu') ?>
-
-
-    <main class="contenedor-editar-usuario">
-
-        <header class="encabezado-editar-usuario">
-
-            <a href="<?= base_url('usuarios') ?>" class="boton-volver-editar-usuario">
-                <i class="bi bi-arrow-left"></i>
-                Volver a usuarios
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('usuarios/restablecer/' . $idUsr) ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-key"></i> Restablecer contraseña
             </a>
+            <a href="<?= base_url('usuarios') ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-arrow-left"></i> Volver
+            </a>
+        </div>
+    </div>
 
-            <div class="titulo-editar-usuario">
-                <span class="etiqueta-editar-usuario">
-                    <i class="bi bi-person-gear"></i>
-                    Administración de accesos
-                </span>
+    <?= view('layouts/_alertas') ?>
 
-                <h1>Editar usuario</h1>
+    <section class="tarjeta-sistema tarjeta-formulario-angosta">
+        <div class="tarjeta-cabecera">
+            <div class="tarjeta-icono"><i class="bi bi-person-gear"></i></div>
+            <div>
+                <h2>Cuenta #<?= esc($idUsr) ?> · <?= esc($usuario['nombre_usuario'] ?? '') ?></h2>
+                <p>El sistema protege automáticamente al último Administrador activo.</p>
+            </div>
+        </div>
 
-                <p>
-                    Modificá los datos y el rol de acceso de esta cuenta.
-                </p>
+        <form action="<?= base_url('usuarios/actualizar/' . $idUsr) ?>" method="post">
+            <?= csrf_field() ?>
+
+            <div class="grid-formulario">
+                <div class="campo-grupo campo-grupo-completo">
+                    <label for="nombre_usuario">Nombre de usuario <span class="requerido">*</span></label>
+                    <input type="text"
+                           id="nombre_usuario"
+                           name="nombre_usuario"
+                           value="<?= esc(old('nombre_usuario', $usuario['nombre_usuario'] ?? '')) ?>"
+                           minlength="4"
+                           maxlength="50"
+                           required>
+                </div>
+
+                <div class="campo-grupo">
+                    <label for="id_rol_acceso">Rol de acceso <span class="requerido">*</span></label>
+                    <select id="id_rol_acceso" name="id_rol_acceso" required>
+                        <option value="">Seleccionar rol...</option>
+                        <?php foreach ($roles as $rol): ?>
+                            <?php $rolSel = old('id_rol_acceso', $usuario['id_rol_acceso'] ?? ''); ?>
+                            <option value="<?= esc($rol['id_rol_acceso']) ?>"
+                                <?= (string) $rolSel === (string) $rol['id_rol_acceso'] ? 'selected' : '' ?>>
+                                <?= esc($rol['nombre_rol']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="campo-grupo">
+                    <label for="estado">Estado <span class="requerido">*</span></label>
+                    <?php $estSel = old('estado', $usuario['estado'] ?? 'Activo'); ?>
+                    <select id="estado" name="estado" required>
+                        <option value="Activo" <?= $estSel === 'Activo' ? 'selected' : '' ?>>Activo</option>
+                        <option value="Inactivo" <?= $estSel === 'Inactivo' ? 'selected' : '' ?>>Inactivo</option>
+                    </select>
+                </div>
             </div>
 
-        </header>
-
-        <?php if (session()->getFlashdata('errores')): ?>
-            <div class="alerta-editar-usuario">
-                <i class="bi bi-exclamation-circle-fill"></i>
-
-                <ul>
-                    <?php foreach (session()->getFlashdata('errores') as $error): ?>
-                        <li><?= esc($error) ?></li>
-                    <?php endforeach; ?>
-                </ul>
+            <div class="barra-acciones-form">
+                <a href="<?= base_url('usuarios') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+                <button type="submit" class="btn-taller btn-taller-primario">
+                    <i class="bi bi-check-circle"></i> Guardar cambios
+                </button>
             </div>
-        <?php endif; ?>
+        </form>
+    </section>
 
-        <?php if (session()->getFlashdata('error')): ?>
-            <div class="alerta-editar-usuario">
-                <i class="bi bi-exclamation-circle-fill"></i>
-                <span><?= esc(session()->getFlashdata('error')) ?></span>
-            </div>
-        <?php endif; ?>
-
-        <section class="tarjeta-editar-usuario">
-
-            <div class="encabezado-tarjeta-editar-usuario">
-
-                <div class="icono-tarjeta-editar-usuario">
-                    <i class="bi bi-person-vcard"></i>
-                </div>
-
-                <div>
-                    <h2>Información de la cuenta</h2>
-                    <p>Actualizá los datos correspondientes al usuario.</p>
-                </div>
-
-            </div>
-
-            <form
-                action="<?= base_url('usuarios/actualizar/' . $usuario['id_usuario']) ?>"
-                method="POST"
-                class="formulario-editar-usuario"
-            >
-
-                <?= csrf_field() ?>
-
-                <div class="campo-editar-usuario">
-
-                    <label for="nombre_usuario">
-                        Nombre de usuario
-                        <span>*</span>
-                    </label>
-
-                    <div class="input-editar-usuario">
-                        <i class="bi bi-person"></i>
-
-                        <input
-                            type="text"
-                            id="nombre_usuario"
-                            name="nombre_usuario"
-                            value="<?= esc(old('nombre_usuario', $usuario['nombre_usuario'])) ?>"
-                            placeholder="Nombre de usuario"
-                            minlength="4"
-                            maxlength="50"
-                            autocomplete="username"
-                            required
-                        >
-                    </div>
-
-                    <small>Ingresá el nombre que utilizará para acceder al sistema.</small>
-
-                </div>
-
-                <div class="campo-editar-usuario">
-
-                    <label for="id_rol_acceso">
-                        Rol de acceso
-                        <span>*</span>
-                    </label>
-
-                    <div class="select-editar-usuario">
-                        <i class="bi bi-shield-lock"></i>
-
-                        <select
-                            id="id_rol_acceso"
-                            name="id_rol_acceso"
-                            required
-                        >
-
-                            <option value="">Seleccioná un rol</option>
-
-                            <?php foreach ($roles as $rol): ?>
-
-                                <option
-                                    value="<?= esc($rol['id_rol_acceso']) ?>"
-                                    <?= old('id_rol_acceso', $usuario['id_rol_acceso']) == $rol['id_rol_acceso'] ? 'selected' : '' ?>
-                                >
-                                    <?= esc($rol['nombre_rol']) ?>
-                                </option>
-
-                            <?php endforeach; ?>
-
-                        </select>
-                    </div>
-
-                    <small>El rol establece los permisos de acceso de la cuenta.</small>
-
-                </div>
-
-                <div class="aviso-editar-usuario">
-                    <i class="bi bi-info-circle"></i>
-                    <span>Los cambios se aplicarán al guardar la información.</span>
-                </div>
-
-                <div class="acciones-editar-usuario">
-
-                    <a href="<?= base_url('usuarios') ?>" class="boton-cancelar-editar-usuario">
-                        Cancelar
-                    </a>
-
-                    <button type="submit" class="boton-guardar-editar-usuario">
-                        <i class="bi bi-check2-circle"></i>
-                        Guardar cambios
-                    </button>
-
-                </div>
-
-            </form>
-
-        </section>
-
-        <footer class="pie-editar-usuario">
-            <i class="bi bi-shield-check"></i>
-            Administración segura de cuentas del sistema
-        </footer>
-
-    </main>
-
-</body>
-</html>
+<?= view('layouts/_pie') ?>

@@ -1,576 +1,445 @@
-
 <?php
+$categorias  = $categorias ?? [];
+$unidades    = $unidades ?? [];
+$marcas      = $marcas ?? [];
+$colores     = $colores ?? [];
 $tipoEdicion = $tipoEdicion ?? null;
-$editar = $editar ?? null;
-
-$secciones = [
-    'categoria' => [
-        'titulo' => 'Categorías',
-        'singular' => 'Categoría',
-        'icono' => 'bi-tags',
-        'nombre' => 'nombre_categoria',
-        'id' => 'id_categoria',
-        'campos' => [
-            'nombre_categoria' => 'Nombre de la categoría'
-        ],
-        'guardar' => 'inventario/catalogos/categoria/guardar',
-        'actualizar' => 'inventario/catalogos/categoria/actualizar/'
-    ],
-    'unidad' => [
-        'titulo' => 'Unidades de medida',
-        'singular' => 'Unidad de medida',
-        'icono' => 'bi-rulers',
-        'nombre' => 'nombre_unidad',
-        'id' => 'id_unidad',
-        'campos' => [
-            'nombre_unidad' => 'Nombre de la unidad',
-            'abreviatura' => 'Abreviatura'
-        ],
-        'guardar' => 'inventario/catalogos/unidad/guardar',
-        'actualizar' => 'inventario/catalogos/unidad/actualizar/'
-    ],
-    'marca' => [
-        'titulo' => 'Marcas',
-        'singular' => 'Marca',
-        'icono' => 'bi-award',
-        'nombre' => 'nombre_marca',
-        'id' => 'id_marca',
-        'campos' => [
-            'nombre_marca' => 'Nombre de la marca'
-        ],
-        'guardar' => 'inventario/catalogos/marca/guardar',
-        'actualizar' => 'inventario/catalogos/marca/actualizar/'
-    ],
-    'color' => [
-        'titulo' => 'Colores',
-        'singular' => 'Color',
-        'icono' => 'bi-palette',
-        'nombre' => 'nombre_color',
-        'id' => 'id_color',
-        'campos' => [
-            'nombre_color' => 'Nombre del color',
-            'codigo_hex' => 'Código hexadecimal (opcional)'
-        ],
-        'guardar' => 'inventario/catalogos/color/guardar',
-        'actualizar' => 'inventario/catalogos/color/actualizar/'
-    ]
-];
-
-$tabInicial = $tipoEdicion ?: 'categoria';
+$editar      = $editar ?? null;
+$tabInicial  = $tabInicial ?? 'categoria';
+$esAdmin     = ((session()->get('rol') ?? '') === 'Administrador');
 ?>
+<?= view('layouts/_head', ['titulo' => 'Catálogos del inventario']) ?>
 
-<style>
-.catalogos-contenedor {
-    padding: 24px;
-}
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-.catalogos-encabezado {
-    margin-bottom: 24px;
-}
+    <div class="encabezado-pagina">
+        <div>
+            <span class="etiqueta-modulo">Inventario</span>
+            <h1>Catálogos del inventario</h1>
+            <p>Administrá categorías, unidades de medida, marcas y colores utilizados en los productos.</p>
+        </div>
 
-.catalogos-encabezado h2 {
-    color: #572034;
-    font-weight: 700;
-    margin-bottom: 6px;
-}
-
-.catalogos-encabezado p {
-    color: #777;
-    margin: 0;
-}
-
-.catalogos-pestanas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 22px;
-    padding: 10px;
-    background: #faf6f0;
-    border-radius: 12px;
-}
-
-.catalogos-pestanas button {
-    border: none;
-    background: transparent;
-    color: #572034;
-    padding: 11px 17px;
-    border-radius: 9px;
-    font-weight: 600;
-    transition: .2s;
-}
-
-.catalogos-pestanas button:hover,
-.catalogos-pestanas button.activa {
-    background: #762c45;
-    color: white;
-}
-
-.catalogos-panel {
-    display: none;
-}
-
-.catalogos-panel.activo {
-    display: block;
-}
-
-.catalogos-tarjeta {
-    background: #fff;
-    border: 1px solid #eee3e6;
-    border-radius: 13px;
-    padding: 22px;
-    margin-bottom: 22px;
-    box-shadow: 0 3px 12px rgba(87, 32, 52, .04);
-}
-
-.catalogos-tarjeta h5 {
-    color: #572034;
-    font-weight: 700;
-    margin-bottom: 18px;
-}
-
-.catalogos-contenedor .form-label {
-    color: #572034;
-    font-weight: 600;
-}
-
-.catalogos-contenedor .form-control {
-    border-radius: 8px;
-    border-color: #e5d6db;
-    padding: 10px 12px;
-}
-
-.catalogos-contenedor .form-control:focus {
-    border-color: #a65b72;
-    box-shadow: 0 0 0 .2rem rgba(118, 44, 69, .10);
-}
-
-.catalogos-boton {
-    background: #762c45;
-    border: none;
-    color: white;
-    border-radius: 8px;
-    padding: 10px 17px;
-    font-weight: 600;
-}
-
-.catalogos-boton:hover {
-    background: #572034;
-    color: white;
-}
-
-.catalogos-boton-secundario {
-    background: #f4e8ec;
-    color: #762c45;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 17px;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.catalogos-tabla th {
-    background: #faf6f0;
-    color: #572034;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.catalogos-tabla td {
-    vertical-align: middle;
-}
-
-.catalogos-estado {
-    display: inline-block;
-    padding: 5px 10px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.catalogos-activo {
-    background: #e3f3e8;
-    color: #267344;
-}
-
-.catalogos-inactivo {
-    background: #f8e5e5;
-    color: #a33c3c;
-}
-
-.catalogos-acciones {
-    display: flex;
-    gap: 7px;
-    flex-wrap: wrap;
-}
-
-.catalogos-editar {
-    color: #762c45;
-    background: #f4e8ec;
-    border: none;
-    border-radius: 7px;
-    padding: 7px 11px;
-    text-decoration: none;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.catalogos-estado-btn {
-    border: none;
-    border-radius: 7px;
-    padding: 7px 11px;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.catalogos-color {
-    width: 25px;
-    height: 25px;
-    display: inline-block;
-    border-radius: 6px;
-    border: 1px solid #ddd;
-    vertical-align: middle;
-    margin-right: 7px;
-}
-
-.catalogos-vacio {
-    text-align: center;
-    padding: 25px;
-    color: #888;
-}
-
-@media (max-width: 768px) {
-    .catalogos-contenedor {
-        padding: 12px;
-    }
-
-    .catalogos-pestanas {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .catalogos-pestanas button {
-        width: 100%;
-    }
-}
-</style>
-
-<div class="catalogos-contenedor">
-
-    <div class="catalogos-encabezado">
-        <h2><i class="bi bi-collection me-2"></i>Catálogos del inventario</h2>
-        <p>Administración de categorías, unidades de medida, marcas y colores.</p>
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('inventario') ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-arrow-left"></i> Volver a Inventario
+            </a>
+        </div>
     </div>
 
-    <?php if (session()->getFlashdata('success')): ?>
-        <div class="alert alert-success alert-dismissible fade show">
-            <i class="bi bi-check-circle me-2"></i>
-            <?= esc(session()->getFlashdata('success')) ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    <?php endif; ?>
+    <?= view('layouts/_alertas') ?>
 
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="alert alert-danger alert-dismissible fade show">
-            <i class="bi bi-exclamation-circle me-2"></i>
-            <?= esc(session()->getFlashdata('error')) ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    <?php endif; ?>
-
-    <div class="catalogos-pestanas">
-        <?php foreach ($secciones as $tipo => $seccion): ?>
-            <button
-                type="button"
-                class="catalogos-tab <?= $tabInicial === $tipo ? 'activa' : '' ?>"
-                data-tab="<?= esc($tipo) ?>">
-                <i class="bi <?= esc($seccion['icono']) ?> me-2"></i>
-                <?= esc($seccion['titulo']) ?>
-            </button>
-        <?php endforeach; ?>
+    <div class="catalogos-pestanas" id="catalogosTabs" role="tablist" aria-label="Catálogos disponibles">
+        <button type="button" class="catalogos-pestana" data-tab="categoria" role="tab">
+            <i class="bi bi-bookmark"></i> Categorías (<?= count($categorias) ?>)
+        </button>
+        <button type="button" class="catalogos-pestana" data-tab="unidad" role="tab">
+            <i class="bi bi-rulers"></i> Unidades (<?= count($unidades) ?>)
+        </button>
+        <button type="button" class="catalogos-pestana" data-tab="marca" role="tab">
+            <i class="bi bi-award"></i> Marcas (<?= count($marcas) ?>)
+        </button>
+        <button type="button" class="catalogos-pestana" data-tab="color" role="tab">
+            <i class="bi bi-palette"></i> Colores (<?= count($colores) ?>)
+        </button>
     </div>
 
-    <?php foreach ($secciones as $tipo => $seccion): ?>
-
-        <?php
-        $esEdicion = ($tipoEdicion === $tipo && $editar !== null);
-
-        $accion = $esEdicion
-            ? site_url($seccion['actualizar'] . $editar[$seccion['id']])
-            : site_url($seccion['guardar']);
-        ?>
-
-        <section
-            class="catalogos-panel <?= $tabInicial === $tipo ? 'activo' : '' ?>"
-            id="panel-<?= esc($tipo) ?>">
-
-            <!-- FORMULARIO -->
-            <div class="catalogos-tarjeta">
-
-                <h5>
-                    <i class="bi <?= esc($seccion['icono']) ?> me-2"></i>
-                    <?= $esEdicion
-                        ? 'Editar ' . esc($seccion['singular'])
-                        : 'Registrar ' . esc($seccion['singular']) ?>
-                </h5>
-
-                <form action="<?= $accion ?>" method="post">
-                    <?= csrf_field() ?>
-
-                    <div class="row g-3">
-
-                        <?php foreach ($seccion['campos'] as $campo => $etiqueta): ?>
-
-                            <div class="<?= $campo === 'codigo_hex' ? 'col-md-6' : 'col-md-6' ?>">
-
-                                <label class="form-label" for="<?= esc($campo) ?>">
-                                    <?= esc($etiqueta) ?>
-                                    <?php if ($campo === 'codigo_hex'): ?>
-                                        <small class="text-muted">(opcional)</small>
-                                    <?php else: ?>
-                                        <span class="text-danger">*</span>
-                                    <?php endif; ?>
-                                </label>
-
-                                <?php
-                                $valor = old(
-                                    $campo,
-                                    $esEdicion ? ($editar[$campo] ?? '') : ''
-                                );
-                                ?>
-
-                                <?php if ($campo === 'codigo_hex'): ?>
-                                    <input
-                                        type="text"
-                                        class="form-control"
-                                        id="<?= esc($campo) ?>"
-                                        name="<?= esc($campo) ?>"
-                                        value="<?= esc($valor) ?>"
-                                        placeholder="#762C45"
-                                        maxlength="7"
-                                        pattern="#[0-9A-Fa-f]{6}"
-                                        title="Ingresá un código hexadecimal como #762C45">
-                                <?php else: ?>
-                                    <input
-                                        type="text"
-                                        class="form-control"
-                                        id="<?= esc($campo) ?>"
-                                        name="<?= esc($campo) ?>"
-                                        value="<?= esc($valor) ?>"
-                                        placeholder="Ingresar <?= strtolower(esc($etiqueta)) ?>"
-                                        maxlength="<?= $campo === 'abreviatura' ? '10' : ($campo === 'nombre_marca' ? '80' : '50') ?>"
-                                        required>
-                                <?php endif; ?>
-
-                            </div>
-
-                        <?php endforeach; ?>
-
-                        <div class="col-12 d-flex gap-2 flex-wrap">
-
-                            <button type="submit" class="catalogos-boton">
-                                <i class="bi bi-save me-2"></i>
-                                <?= $esEdicion ? 'Guardar cambios' : 'Registrar' ?>
-                            </button>
-
-                            <?php if ($esEdicion): ?>
-                                <a href="<?= site_url('inventario/catalogos') ?>"
-                                   class="catalogos-boton-secundario">
-                                    <i class="bi bi-x-circle me-2"></i>
-                                    Cancelar
-                                </a>
-                            <?php endif; ?>
-
+    <!-- PANEL CATEGORIAS -->
+    <section class="catalogos-panel" data-tab-panel="categoria">
+        <div class="<?= $esAdmin ? 'grid-dos-columnas' : '' ?>">
+            <?php if ($esAdmin): ?>
+                <?php $editCat = ($tipoEdicion === 'categoria' && $editar) ? $editar : null; ?>
+                <div class="tarjeta-sistema">
+                    <div class="tarjeta-cabecera">
+                        <div class="tarjeta-icono"><i class="bi bi-bookmark-plus"></i></div>
+                        <div>
+                            <h2><?= $editCat ? 'Editar categoría' : 'Nueva categoría' ?></h2>
+                            <p>Agrupación principal de insumos y materiales.</p>
                         </div>
-
                     </div>
-                </form>
 
-            </div>
-
-            <!-- TABLA -->
-            <div class="catalogos-tarjeta">
-
-                <h5>
-                    <i class="bi bi-list-ul me-2"></i>
-                    <?= esc($seccion['titulo']) ?> registradas
-                </h5>
-
-                <div class="table-responsive">
-                    <table class="table table-hover catalogos-tabla align-middle">
-
-                        <thead>
-                            <tr>
-                                <th>Código</th>
-
-                                <?php foreach ($seccion['campos'] as $campo => $etiqueta): ?>
-                                    <th>
-                                        <?= esc($etiqueta) ?>
-                                    </th>
-                                <?php endforeach; ?>
-
-                                <?php if ($tipo !== 'categoria'): ?>
-                                    <th>Estado</th>
-                                <?php endif; ?>
-
-                                <th class="text-center">Acciones</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            <?php
-                            $lista = [
-                                'categoria' => $categorias,
-                                'unidad' => $unidades,
-                                'marca' => $marcas,
-                                'color' => $colores
-                            ][$tipo];
-                            ?>
-
-                            <?php if (!empty($lista)): ?>
-
-                                <?php foreach ($lista as $registro): ?>
-
-                                    <tr>
-                                        <td><?= esc($registro[$seccion['id']]) ?></td>
-
-                                        <?php foreach ($seccion['campos'] as $campo => $etiqueta): ?>
-                                            <td>
-
-                                                <?php if ($campo === 'codigo_hex'): ?>
-
-                                                    <?php if (!empty($registro[$campo])): ?>
-                                                        <span
-                                                            class="catalogos-color"
-                                                            style="background-color: <?= esc($registro[$campo]) ?>;">
-                                                        </span>
-                                                        <?= esc($registro[$campo]) ?>
-                                                    <?php else: ?>
-                                                        <span class="text-muted">Sin código</span>
-                                                    <?php endif; ?>
-
-                                                <?php else: ?>
-                                                    <?= esc($registro[$campo]) ?>
-                                                <?php endif; ?>
-
-                                            </td>
-                                        <?php endforeach; ?>
-
-                                        <?php if ($tipo !== 'categoria'): ?>
-                                            <td>
-                                                <?php
-                                                $estaActivo = $tipo === 'unidad'
-                                                    ? $registro['estado'] === 'Activo'
-                                                    : (int) $registro['estado'] === 1;
-                                                ?>
-
-                                                <span class="catalogos-estado <?= $estaActivo ? 'catalogos-activo' : 'catalogos-inactivo' ?>">
-                                                    <?= $estaActivo ? 'Activo' : 'Inactivo' ?>
-                                                </span>
-                                            </td>
-                                        <?php endif; ?>
-
-                                        <td>
-                                            <div class="catalogos-acciones justify-content-center">
-
-                                                <a
-                                                    href="<?= site_url('inventario/catalogos/' . $tipo . '/editar/' . $registro[$seccion['id']]) ?>"
-                                                    class="catalogos-editar">
-                                                    <i class="bi bi-pencil-square me-1"></i>
-                                                    Editar
-                                                </a>
-
-                                                <?php if ($tipo !== 'categoria'): ?>
-
-                                                    <?php
-                                                    $rutaEstado = [
-                                                        'unidad' => 'unidad',
-                                                        'marca' => 'marca',
-                                                        'color' => 'color'
-                                                    ][$tipo];
-                                                    ?>
-
-                                                    <form
-                                                        action="<?= site_url('inventario/catalogos/' . $rutaEstado . '/cambiar-estado/' . $registro[$seccion['id']]) ?>"
-                                                        method="post"
-                                                        onsubmit="return confirm('¿Deseás cambiar el estado de este registro?');">
-
-                                                        <?= csrf_field() ?>
-
-                                                        <button
-                                                            type="submit"
-                                                            class="catalogos-estado-btn <?= $estaActivo ? 'btn btn-outline-danger' : 'btn btn-outline-success' ?>">
-                                                            <i class="bi <?= $estaActivo ? 'bi-toggle-off' : 'bi-toggle-on' ?> me-1"></i>
-                                                            <?= $estaActivo ? 'Desactivar' : 'Activar' ?>
-                                                        </button>
-
-                                                    </form>
-
-                                                <?php endif; ?>
-
-                                            </div>
-                                        </td>
-
-                                    </tr>
-
-                                <?php endforeach; ?>
-
-                            <?php else: ?>
-
-                                <tr>
-                                    <td colspan="<?= $tipo === 'categoria' ? 3 : count($seccion['campos']) + 3 ?>"
-                                        class="catalogos-vacio">
-                                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
-                                        No hay registros disponibles.
-                                    </td>
-                                </tr>
-
+                    <form action="<?= $editCat ? base_url('inventario/catalogos/categoria/actualizar/' . $editCat['id_categoria']) : base_url('inventario/catalogos/categoria/guardar') ?>" method="post">
+                        <?= csrf_field() ?>
+                        <div class="campo-grupo">
+                            <label for="nombre_categoria">Nombre de categoría <span class="requerido">*</span></label>
+                            <input type="text"
+                                   id="nombre_categoria"
+                                   name="nombre_categoria"
+                                   maxlength="50"
+                                   value="<?= esc($editCat['nombre_categoria'] ?? '') ?>"
+                                   placeholder="Ej.: Telas, Hilos, Botones"
+                                   required>
+                        </div>
+                        <div class="barra-acciones-form">
+                            <?php if ($editCat): ?>
+                                <a href="<?= base_url('inventario/catalogos?tab=categoria') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
                             <?php endif; ?>
+                            <button type="submit" class="btn-taller btn-taller-primario">
+                                <i class="bi bi-check-circle"></i> <?= $editCat ? 'Actualizar' : 'Guardar categoría' ?>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            <?php endif; ?>
 
-                        </tbody>
-
-                    </table>
+            <div class="tarjeta-sistema">
+                <div class="tarjeta-cabecera">
+                    <div class="tarjeta-icono"><i class="bi bi-list-ul"></i></div>
+                    <div>
+                        <h2>Categorías registradas</h2>
+                    </div>
                 </div>
 
+                <?php if (!empty($categorias)): ?>
+                    <div class="tabla-contenedor">
+                        <table class="tabla-sistema">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Nombre</th>
+                                    <?php if ($esAdmin): ?><th class="centro">Acciones</th><?php endif; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($categorias as $c): ?>
+                                    <tr>
+                                        <td class="id-registro">#<?= esc($c['id_categoria']) ?></td>
+                                        <td><strong><?= esc($c['nombre_categoria']) ?></strong></td>
+                                        <?php if ($esAdmin): ?>
+                                            <td class="centro">
+                                                <a href="<?= base_url('inventario/catalogos/categoria/editar/' . $c['id_categoria']) ?>"
+                                                   class="btn-taller btn-taller-suave btn-taller-sm">
+                                                    <i class="bi bi-pencil"></i> Editar
+                                                </a>
+                                            </td>
+                                        <?php endif; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <div class="estado-vacio"><p>No hay categorías registradas.</p></div>
+                <?php endif; ?>
             </div>
+        </div>
+    </section>
 
-        </section>
+    <!-- PANEL UNIDADES DE MEDIDA -->
+    <section class="catalogos-panel" data-tab-panel="unidad">
+        <div class="<?= $esAdmin ? 'grid-dos-columnas' : '' ?>">
+            <?php if ($esAdmin): ?>
+                <?php $editUni = ($tipoEdicion === 'unidad' && $editar) ? $editar : null; ?>
+                <div class="tarjeta-sistema">
+                    <div class="tarjeta-cabecera">
+                        <div class="tarjeta-icono"><i class="bi bi-rulers"></i></div>
+                        <div>
+                            <h2><?= $editUni ? 'Editar unidad' : 'Nueva unidad de medida' ?></h2>
+                            <p>Define la unidad base para controlar el stock.</p>
+                        </div>
+                    </div>
 
-    <?php endforeach; ?>
+                    <form action="<?= $editUni ? base_url('inventario/catalogos/unidad/actualizar/' . $editUni['id_unidad']) : base_url('inventario/catalogos/unidad/guardar') ?>" method="post">
+                        <?= csrf_field() ?>
+                        <div class="grid-formulario">
+                            <div class="campo-grupo">
+                                <label for="nombre_unidad">Nombre <span class="requerido">*</span></label>
+                                <input type="text"
+                                       id="nombre_unidad"
+                                       name="nombre_unidad"
+                                       maxlength="50"
+                                       value="<?= esc($editUni['nombre_unidad'] ?? '') ?>"
+                                       placeholder="Ej.: Centímetro, Unidad"
+                                       required>
+                            </div>
+                            <div class="campo-grupo">
+                                <label for="abreviatura">Abreviatura <span class="requerido">*</span></label>
+                                <input type="text"
+                                       id="abreviatura"
+                                       name="abreviatura"
+                                       maxlength="10"
+                                       value="<?= esc($editUni['abreviatura'] ?? '') ?>"
+                                       placeholder="Ej.: cm, un, m"
+                                       required>
+                            </div>
+                        </div>
+                        <div class="barra-acciones-form">
+                            <?php if ($editUni): ?>
+                                <a href="<?= base_url('inventario/catalogos?tab=unidad') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+                            <?php endif; ?>
+                            <button type="submit" class="btn-taller btn-taller-primario">
+                                <i class="bi bi-check-circle"></i> <?= $editUni ? 'Actualizar' : 'Guardar unidad' ?>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            <?php endif; ?>
 
-</div>
+            <div class="tarjeta-sistema">
+                <div class="tarjeta-cabecera">
+                    <div class="tarjeta-icono"><i class="bi bi-list-ul"></i></div>
+                    <div><h2>Unidades registradas</h2></div>
+                </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
+                <?php if (!empty($unidades)): ?>
+                    <div class="tabla-contenedor">
+                        <table class="tabla-sistema">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Abrev.</th>
+                                    <th>Estado</th>
+                                    <?php if ($esAdmin): ?><th class="centro">Acciones</th><?php endif; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($unidades as $u): ?>
+                                    <?php $actUni = (($u['estado'] ?? '') === 'Activo'); ?>
+                                    <tr>
+                                        <td><strong><?= esc($u['nombre_unidad']) ?></strong></td>
+                                        <td class="texto-mono"><?= esc($u['abreviatura']) ?></td>
+                                        <td>
+                                            <span class="estado-badge <?= $actUni ? 'estado-ok' : 'estado-error' ?>">
+                                                <?= esc($u['estado']) ?>
+                                            </span>
+                                        </td>
+                                        <?php if ($esAdmin): ?>
+                                            <td>
+                                                <div class="acciones-fila centro">
+                                                    <a href="<?= base_url('inventario/catalogos/unidad/editar/' . $u['id_unidad']) ?>"
+                                                       class="btn-taller btn-taller-suave btn-taller-sm">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+                                                    <form action="<?= base_url('inventario/catalogos/unidad/cambiar-estado/' . $u['id_unidad']) ?>"
+                                                          method="post"
+                                                          class="form-inline-accion">
+                                                        <?= csrf_field() ?>
+                                                        <button type="submit" class="btn-taller btn-taller-sm <?= $actUni ? 'btn-taller-peligro' : 'btn-taller-exito' ?>">
+                                                            <?= $actUni ? 'Desactivar' : 'Activar' ?>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        <?php endif; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <div class="estado-vacio"><p>No hay unidades registradas.</p></div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </section>
 
-    const botones = document.querySelectorAll('.catalogos-tab');
-    const paneles = document.querySelectorAll('.catalogos-panel');
+    <!-- PANEL MARCAS -->
+    <section class="catalogos-panel" data-tab-panel="marca">
+        <div class="<?= $esAdmin ? 'grid-dos-columnas' : '' ?>">
+            <?php if ($esAdmin): ?>
+                <?php $editMar = ($tipoEdicion === 'marca' && $editar) ? $editar : null; ?>
+                <div class="tarjeta-sistema">
+                    <div class="tarjeta-cabecera">
+                        <div class="tarjeta-icono"><i class="bi bi-award"></i></div>
+                        <div>
+                            <h2><?= $editMar ? 'Editar marca' : 'Nueva marca' ?></h2>
+                            <p>Fabricantes o líneas comerciales de insumos.</p>
+                        </div>
+                    </div>
 
-    botones.forEach(function (boton) {
+                    <form action="<?= $editMar ? base_url('inventario/catalogos/marca/actualizar/' . $editMar['id_marca']) : base_url('inventario/catalogos/marca/guardar') ?>" method="post">
+                        <?= csrf_field() ?>
+                        <div class="campo-grupo">
+                            <label for="nombre_marca">Nombre de la marca <span class="requerido">*</span></label>
+                            <input type="text"
+                                   id="nombre_marca"
+                                   name="nombre_marca"
+                                   maxlength="80"
+                                   value="<?= esc($editMar['nombre_marca'] ?? '') ?>"
+                                   placeholder="Ej.: Cadena, Coats, Singer"
+                                   required>
+                        </div>
+                        <div class="barra-acciones-form">
+                            <?php if ($editMar): ?>
+                                <a href="<?= base_url('inventario/catalogos?tab=marca') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+                            <?php endif; ?>
+                            <button type="submit" class="btn-taller btn-taller-primario">
+                                <i class="bi bi-check-circle"></i> <?= $editMar ? 'Actualizar' : 'Guardar marca' ?>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            <?php endif; ?>
 
-        boton.addEventListener('click', function () {
+            <div class="tarjeta-sistema">
+                <div class="tarjeta-cabecera">
+                    <div class="tarjeta-icono"><i class="bi bi-list-ul"></i></div>
+                    <div><h2>Marcas registradas</h2></div>
+                </div>
 
-            const tipo = this.dataset.tab;
+                <?php if (!empty($marcas)): ?>
+                    <div class="tabla-contenedor">
+                        <table class="tabla-sistema">
+                            <thead>
+                                <tr>
+                                    <th>Marca</th>
+                                    <th>Estado</th>
+                                    <?php if ($esAdmin): ?><th class="centro">Acciones</th><?php endif; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($marcas as $m): ?>
+                                    <?php $actMar = ((int) ($m['estado'] ?? 1) === 1); ?>
+                                    <tr>
+                                        <td><strong><?= esc($m['nombre_marca']) ?></strong></td>
+                                        <td>
+                                            <span class="estado-badge <?= $actMar ? 'estado-ok' : 'estado-error' ?>">
+                                                <?= $actMar ? 'Activa' : 'Inactiva' ?>
+                                            </span>
+                                        </td>
+                                        <?php if ($esAdmin): ?>
+                                            <td>
+                                                <div class="acciones-fila centro">
+                                                    <a href="<?= base_url('inventario/catalogos/marca/editar/' . $m['id_marca']) ?>"
+                                                       class="btn-taller btn-taller-suave btn-taller-sm">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+                                                    <form action="<?= base_url('inventario/catalogos/marca/cambiar-estado/' . $m['id_marca']) ?>"
+                                                          method="post"
+                                                          class="form-inline-accion">
+                                                        <?= csrf_field() ?>
+                                                        <button type="submit" class="btn-taller btn-taller-sm <?= $actMar ? 'btn-taller-peligro' : 'btn-taller-exito' ?>">
+                                                            <?= $actMar ? 'Desactivar' : 'Activar' ?>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        <?php endif; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <div class="estado-vacio"><p>No hay marcas registradas.</p></div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </section>
 
-            botones.forEach(function (b) {
-                b.classList.remove('activa');
-            });
+    <!-- PANEL COLORES -->
+    <section class="catalogos-panel" data-tab-panel="color">
+        <div class="<?= $esAdmin ? 'grid-dos-columnas' : '' ?>">
+            <?php if ($esAdmin): ?>
+                <?php $editCol = ($tipoEdicion === 'color' && $editar) ? $editar : null; ?>
+                <div class="tarjeta-sistema">
+                    <div class="tarjeta-cabecera">
+                        <div class="tarjeta-icono"><i class="bi bi-palette"></i></div>
+                        <div>
+                            <h2><?= $editCol ? 'Editar color' : 'Nuevo color' ?></h2>
+                            <p>Identificación cromática para telas, hilos y cierres.</p>
+                        </div>
+                    </div>
 
-            paneles.forEach(function (panel) {
-                panel.classList.remove('activo');
-            });
+                    <form action="<?= $editCol ? base_url('inventario/catalogos/color/actualizar/' . $editCol['id_color']) : base_url('inventario/catalogos/color/guardar') ?>" method="post">
+                        <?= csrf_field() ?>
+                        <div class="grid-formulario">
+                            <div class="campo-grupo">
+                                <label for="nombre_color">Nombre del color <span class="requerido">*</span></label>
+                                <input type="text"
+                                       id="nombre_color"
+                                       name="nombre_color"
+                                       maxlength="50"
+                                       value="<?= esc($editCol['nombre_color'] ?? '') ?>"
+                                       placeholder="Ej.: Bordó, Blanco, Crema"
+                                       required>
+                            </div>
+                            <div class="campo-grupo">
+                                <label for="codigo_hex">Color de muestra</label>
+                                <input type="color"
+                                       id="codigo_hex"
+                                       name="codigo_hex"
+                                       value="<?= esc($editCol['codigo_hex'] ?? '#6d243c') ?>">
+                            </div>
+                        </div>
+                        <div class="barra-acciones-form">
+                            <?php if ($editCol): ?>
+                                <a href="<?= base_url('inventario/catalogos?tab=color') ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+                            <?php endif; ?>
+                            <button type="submit" class="btn-taller btn-taller-primario">
+                                <i class="bi bi-check-circle"></i> <?= $editCol ? 'Actualizar' : 'Guardar color' ?>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            <?php endif; ?>
 
-            this.classList.add('activa');
+            <div class="tarjeta-sistema">
+                <div class="tarjeta-cabecera">
+                    <div class="tarjeta-icono"><i class="bi bi-list-ul"></i></div>
+                    <div><h2>Colores registrados</h2></div>
+                </div>
 
-            const panelSeleccionado = document.getElementById('panel-' + tipo);
+                <?php if (!empty($colores)): ?>
+                    <div class="tabla-contenedor">
+                        <table class="tabla-sistema">
+                            <thead>
+                                <tr>
+                                    <th>Color</th>
+                                    <th>Estado</th>
+                                    <?php if ($esAdmin): ?><th class="centro">Acciones</th><?php endif; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($colores as $col): ?>
+                                    <?php
+                                    $actCol = ((int) ($col['estado'] ?? 1) === 1);
+                                    $hex = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($col['codigo_hex'] ?? ''))
+                                        ? $col['codigo_hex']
+                                        : '#d49aa8';
+                                    ?>
+                                    <tr>
+                                        <td>
+                                            <span class="muestra-color" style="background-color: <?= esc($hex) ?>;" aria-hidden="true"></span>
+                                            <strong><?= esc($col['nombre_color']) ?></strong>
+                                        </td>
+                                        <td>
+                                            <span class="estado-badge <?= $actCol ? 'estado-ok' : 'estado-error' ?>">
+                                                <?= $actCol ? 'Activo' : 'Inactivo' ?>
+                                            </span>
+                                        </td>
+                                        <?php if ($esAdmin): ?>
+                                            <td>
+                                                <div class="acciones-fila centro">
+                                                    <a href="<?= base_url('inventario/catalogos/color/editar/' . $col['id_color']) ?>"
+                                                       class="btn-taller btn-taller-suave btn-taller-sm">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+                                                    <form action="<?= base_url('inventario/catalogos/color/cambiar-estado/' . $col['id_color']) ?>"
+                                                          method="post"
+                                                          class="form-inline-accion">
+                                                        <?= csrf_field() ?>
+                                                        <button type="submit" class="btn-taller btn-taller-sm <?= $actCol ? 'btn-taller-peligro' : 'btn-taller-exito' ?>">
+                                                            <?= $actCol ? 'Desactivar' : 'Activar' ?>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        <?php endif; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <div class="estado-vacio"><p>No hay colores registrados.</p></div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </section>
 
-            if (panelSeleccionado) {
-                panelSeleccionado.classList.add('activo');
-            }
+    <script type="application/json" id="datos-catalogos"><?= json_encode(['tabInicial' => $tabInicial], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?></script>
 
-        });
-
-    });
-
-});
-</script>
+<?= view('layouts/_pie', ['extraJs' => ['assets/js/modulos.js']]) ?>

@@ -1,120 +1,91 @@
 <?php
-$compra = $compra ?? [];
-$totalPagado = (float) ($totalPagado ?? 0);
+$compra         = $compra ?? [];
+$totalPagado    = (float) ($totalPagado ?? 0);
 $saldoPendiente = (float) ($saldoPendiente ?? 0);
-$proveedor = trim((string) ($compra['proveedor'] ?? ''));
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($titulo ?? 'Registrar pago') ?></title>
+<?= view('layouts/_head', ['titulo' => $titulo ?? 'Registrar pago a proveedor', 'extraCss' => ['assets/css/transacciones.css']]) ?>
 
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/transacciones.css') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-<body>
-
-<?= view('layouts/_barra_superior') ?>
-<?= view('layouts/_menu') ?>
-
-<div class="contenedor inv-pagina">
-
-    <div class="inv-encabezado">
+    <div class="encabezado-pagina">
         <div>
-            <span class="inv-etiqueta">INVENTARIO</span>
-            <h1>Registrar pago al proveedor</h1>
-            <p class="inv-subtitulo-pagina">
-                Compra #<?= esc($compra['id_compra']) ?><?= $proveedor !== '' ? ' — ' . esc($proveedor) : '' ?>
-            </p>
+            <span class="etiqueta-modulo">Compras</span>
+            <h1>Registrar pago a proveedor</h1>
+            <p>Compra #<?= esc($compra['id_compra'] ?? '') ?> · Proveedor: <strong><?= esc($compra['proveedor'] ?? 'Proveedor') ?></strong></p>
         </div>
 
-        <div class="inv-acciones-cab">
-            <a href="<?= base_url('compras/ver/' . $compra['id_compra']) ?>" class="inv-btn">
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('compras/ver/' . ($compra['id_compra'] ?? '')) ?>" class="btn-taller btn-taller-suave">
                 <i class="bi bi-arrow-left"></i> Volver al detalle
             </a>
         </div>
     </div>
 
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
-    <?php endif; ?>
+    <?= view('layouts/_alertas') ?>
 
-    <!-- RESUMEN -->
-    <section class="inv-resumen">
-        <div class="inv-kpi">
-            <span class="inv-kpi-etiqueta">Total de la compra</span>
-            <span class="inv-kpi-valor" style="font-size:20px;">Gs. <?= number_format((float) ($compra['total'] ?? 0), 0, ',', '.') ?></span>
-        </div>
-        <div class="inv-kpi">
-            <span class="inv-kpi-etiqueta">Ya pagado</span>
-            <span class="inv-kpi-valor" style="font-size:20px;color:#287344;">Gs. <?= number_format($totalPagado, 0, ',', '.') ?></span>
-        </div>
-        <div class="inv-kpi">
-            <span class="inv-kpi-etiqueta">Saldo pendiente</span>
-            <span class="inv-kpi-valor" style="font-size:20px;color:#a52d3c;">Gs. <?= number_format($saldoPendiente, 0, ',', '.') ?></span>
-        </div>
-    </section>
-
-    <!-- FORMULARIO -->
-    <section class="inv-card">
-        <div class="inv-card-cab">
-            <span class="inv-paso"><i class="bi bi-cash-coin"></i></span>
+    <section class="tarjeta-sistema tarjeta-formulario-angosta">
+        <div class="ficha-resumen mb-4">
             <div>
-                <h2>Nuevo pago</h2>
-                <p>El monto no puede superar el saldo pendiente de la compra.</p>
+                <small class="texto-suave">Total de la compra</small>
+                <strong class="d-block"><?= esc(formatear_gs($compra['total'] ?? 0)) ?></strong>
+            </div>
+            <div>
+                <small class="texto-suave">Pagado hasta hoy</small>
+                <strong class="d-block"><?= esc(formatear_gs($totalPagado)) ?></strong>
+            </div>
+            <div>
+                <small class="texto-suave">Saldo pendiente</small>
+                <strong class="d-block text-danger"><?= esc(formatear_gs($saldoPendiente)) ?></strong>
             </div>
         </div>
 
-        <form action="<?= base_url('compras/pagar/guardar') ?>" method="post" id="formPago">
-
+        <form action="<?= base_url('compras/pagar/guardar') ?>" method="post" id="formPago" data-sin-validacion>
             <?= csrf_field() ?>
-
             <input type="hidden" name="id_compra" value="<?= esc($compra['id_compra']) ?>">
 
-            <div class="inv-grid">
-
-                <div class="inv-campo">
-                    <label for="fecha_pago">Fecha del pago <span class="inv-obligatorio">*</span></label>
-                    <input type="date" id="fecha_pago" name="fecha_pago"
-                           value="<?= esc(old('fecha_pago', date('Y-m-d'))) ?>" required>
+            <div class="grid-formulario">
+                <div class="campo-grupo">
+                    <label for="fecha_pago">Fecha de pago <span class="requerido">*</span></label>
+                    <input type="date"
+                           id="fecha_pago"
+                           name="fecha_pago"
+                           value="<?= esc(old('fecha_pago', date('Y-m-d'))) ?>"
+                           required>
                 </div>
 
-                <div class="inv-campo">
-                    <label for="monto_pagado">Monto a abonar <span class="inv-obligatorio">*</span></label>
-                    <div class="tx-prefijo">
-                        <span>Gs.</span>
-                        <input type="number" id="monto_pagado" name="monto_pagado"
-                               min="1" max="<?= esc($saldoPendiente) ?>" step="1"
-                               value="<?= esc(old('monto_pagado')) ?>"
-                               placeholder="Ingresá el monto" required>
+                <div class="campo-grupo">
+                    <label for="monto_pagado">Monto a pagar (Gs.) <span class="requerido">*</span></label>
+                    <div class="input-prefijo-gs">
+                        <span class="prefijo">Gs.</span>
+                        <input type="text"
+                               inputmode="numeric"
+                               id="monto_pagado"
+                               name="monto_pagado"
+                               data-moneda-gs
+                               data-min="1"
+                               data-max="<?= esc((string) round($saldoPendiente)) ?>"
+                               value="<?= esc(old('monto_pagado') !== null ? formatear_input_gs(old('monto_pagado')) : formatear_input_gs($saldoPendiente)) ?>"
+                               placeholder="Ej: 150.000"
+                               required>
                     </div>
                 </div>
-
             </div>
 
-            <div class="tx-limite" style="margin-top:16px;">
-                <span>Saldo que quedará después de este pago</span>
-                <strong id="saldo-despues">Gs. <?= number_format($saldoPendiente, 0, ',', '.') ?></strong>
+            <div class="ficha-resumen mt-4">
+                <span>Saldo pendiente luego de este pago</span>
+                <strong id="saldo-despues">Gs. 0</strong>
             </div>
 
-            <div class="inv-barra-guardar">
-                <a href="<?= base_url('compras/ver/' . $compra['id_compra']) ?>" class="inv-btn">Cancelar</a>
-                <button type="submit" class="inv-btn inv-btn-primario">
-                    <i class="bi bi-check-circle"></i> Registrar pago
+            <div class="barra-acciones-form">
+                <a href="<?= base_url('compras/ver/' . ($compra['id_compra'] ?? '')) ?>" class="btn-taller btn-taller-suave">Cancelar</a>
+                <button type="submit" class="btn-taller btn-taller-primario">
+                    <i class="bi bi-check-circle"></i> Guardar pago
                 </button>
             </div>
-
         </form>
     </section>
 
-</div>
-
-<script src="<?= base_url('assets/js/validaciones.js') ?>"></script>
-
-</body>
-</html>
+<?= view('layouts/_pie', ['extraJs' => ['assets/js/transacciones.js']]) ?>

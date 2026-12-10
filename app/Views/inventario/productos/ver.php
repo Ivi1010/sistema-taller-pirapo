@@ -1,287 +1,189 @@
 <?php
-$producto = $producto ?? [];
-$variantes = $variantes ?? [];
+$producto                  = $producto ?? [];
+$variantes                 = $variantes ?? [];
 $presentacionesSinVariante = $presentacionesSinVariante ?? [];
-$movimientos = $movimientos ?? [];
-$stockHistorico = (float) ($stockHistorico ?? 0);
-$titulo = $titulo ?? 'Detalle del producto';
+$stockHistorico            = (float) ($stockHistorico ?? 0);
+$movimientos               = $movimientos ?? [];
+$esAdmin                   = ((session()->get('rol') ?? '') === 'Administrador');
 
-$abreviatura = (string) ($producto['abreviatura'] ?? '');
-$nombreUnidad = (string) ($producto['nombre_unidad'] ?? '');
-
-// Stock con equivalencia en metros cuando la unidad es cm.
-$formatearStock = function ($valor) use ($abreviatura) {
-    $v = (float) $valor;
-    $texto = ($v == floor($v))
-        ? number_format($v, 0, ',', '.')
-        : number_format($v, 2, ',', '.');
-
-    $extra = '';
-
-    if (strtolower($abreviatura) === 'cm' && abs($v) >= 100) {
-        $m = $v / 100;
-        $extra = number_format($m, ($m == floor($m)) ? 0 : 2, ',', '.') . ' m';
-    }
-
-    return [$texto, $extra];
-};
-
-$factor = function ($valor) {
-    $texto = rtrim(rtrim(number_format((float) $valor, 4, ',', '.'), '0'), ',');
-
-    return $texto === '' ? '0' : $texto;
-};
-
-$claseEstado = function ($estado) {
-    return match ($estado) {
-        'Disponible' => 'inv-estado-disponible',
-        'Stock bajo' => 'inv-estado-bajo',
-        default      => 'inv-estado-agotado',
-    };
-};
-
-// Muestra el valor de una característica (los booleanos como Sí / No).
-$valorAtributo = function (array $atributo) {
-    $valor = (string) ($atributo['valor'] ?? '');
-    $tipo = strtolower((string) ($atributo['tipo_dato'] ?? ''));
-
-    if ($tipo === 'booleano') {
-        return $valor === '1' ? 'Sí' : ($valor === '0' ? 'No' : $valor);
-    }
-
-    return $valor;
-};
-
-$nombreAtributo = function (array $atributo) {
-    return $atributo['nombre_atributo'] ?? ('Característica #' . ($atributo['id_atributo'] ?? ''));
-};
-
-$cantidadPresentaciones = count($producto['presentaciones'] ?? []);
-
-[$stockTotalTexto, $stockTotalExtra] = $formatearStock($producto['stock_actual'] ?? 0);
+$abrev    = $producto['abreviatura'] ?? ($producto['unidad_medida'] ?? '');
+$stockFmt = rtrim(rtrim(number_format((float) ($producto['stock_actual'] ?? 0), 2, ',', '.'), '0'), ',');
+$estado   = (string) ($producto['estado_stock'] ?? 'Sin stock');
+$clsEst   = $estado === 'Disponible' ? 'estado-ok' : ($estado === 'Stock bajo' ? 'estado-alerta' : 'estado-error');
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($titulo) ?></title>
+<?= view('layouts/_head', ['titulo' => $titulo ?? 'Detalle del producto', 'extraCss' => ['assets/css/inventario.css']]) ?>
 
-    <link rel="stylesheet" href="<?= base_url('assets/css/estilos.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/inventario.css') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
+<body class="con-layout">
+<div class="taller-layout">
+    <?= view('layouts/_menu') ?>
+    <?= view('layouts/_barra_superior') ?>
 
-<body>
-
-<?= view('layouts/_barra_superior') ?>
-<?= view('layouts/_menu') ?>
-
-<div class="contenedor inv-pagina">
-
-    <div class="inv-encabezado">
+    <div class="encabezado-pagina">
         <div>
-            <span class="inv-etiqueta">INVENTARIO</span>
-            <h1>Detalle del producto</h1>
-            <p class="inv-subtitulo-pagina">Variantes, presentaciones, existencias y últimos movimientos.</p>
+            <span class="etiqueta-modulo">Inventario</span>
+            <h1><?= esc($producto['nombre_producto'] ?? 'Producto') ?></h1>
+            <p>
+                Categoría: <strong><?= esc($producto['nombre_categoria'] ?? '—') ?></strong>
+                · Unidad base: <strong><?= esc($producto['unidad_medida'] ?? '') ?> (<?= esc($abrev) ?>)</strong>
+            </p>
         </div>
 
-        <div class="inv-acciones-cab">
-            <a href="<?= site_url('inventario/productos/editar/' . $producto['id_producto']) ?>"
-               class="inv-btn inv-btn-primario">
-                <i class="bi bi-pencil-square"></i> Editar producto
+        <div class="acciones-encabezado">
+            <a href="<?= base_url('inventario/productos') ?>" class="btn-taller btn-taller-suave">
+                <i class="bi bi-arrow-left"></i> Volver
             </a>
-            <a href="<?= site_url('inventario/productos') ?>" class="inv-btn">
-                <i class="bi bi-arrow-left"></i> Volver al inventario
-            </a>
+            <?php if ($esAdmin): ?>
+                <a href="<?= base_url('inventario/productos/editar/' . $producto['id_producto']) ?>" class="btn-taller btn-taller-primario">
+                    <i class="bi bi-pencil"></i> Editar producto
+                </a>
+            <?php endif; ?>
         </div>
     </div>
 
-    <?php if (session()->getFlashdata('success')): ?>
-        <div class="inv-mensaje inv-mensaje-ok"><?= esc(session()->getFlashdata('success')) ?></div>
-    <?php endif; ?>
+    <?= view('layouts/_alertas') ?>
 
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="inv-mensaje inv-mensaje-error"><?= esc(session()->getFlashdata('error')) ?></div>
-    <?php endif; ?>
+    <div class="grid-kpi">
+        <article class="tarjeta-kpi kpi-bordo">
+            <span class="kpi-etiqueta">Stock total disponible</span>
+            <strong class="kpi-valor"><?= esc($stockFmt) ?> <?= esc($abrev) ?></strong>
+        </article>
+        <article class="tarjeta-kpi">
+            <span class="kpi-etiqueta">Estado de stock</span>
+            <strong class="kpi-valor"><span class="estado-badge <?= $clsEst ?>"><?= esc($estado) ?></span></strong>
+        </article>
+        <article class="tarjeta-kpi">
+            <span class="kpi-etiqueta">Variantes registradas</span>
+            <strong class="kpi-valor"><?= count($variantes) ?></strong>
+        </article>
+    </div>
 
-    <!-- PRODUCTO -->
-    <section class="inv-hero">
-        <div class="inv-hero-icono"><i class="bi bi-box-seam"></i></div>
-        <div>
-            <h2><?= esc($producto['nombre_producto']) ?></h2>
-            <p>
-                <i class="bi bi-tag"></i> <?= esc($producto['nombre_categoria']) ?>
-                &nbsp;·&nbsp;
-                <i class="bi bi-rulers"></i> Se controla en <?= esc($nombreUnidad) ?>
-                <?= $abreviatura !== '' ? '(' . esc($abreviatura) . ')' : '' ?>
-            </p>
-        </div>
-    </section>
-
-    <!-- RESUMEN -->
-    <section class="inv-resumen">
-        <div class="inv-kpi">
-            <span class="inv-kpi-etiqueta">Stock total</span>
-            <span class="inv-kpi-valor">
-                <?= esc($stockTotalTexto) ?> <small><?= esc($abreviatura) ?></small>
-            </span>
-            <?php if ($stockTotalExtra !== ''): ?>
-                <span class="inv-ayuda">= <?= esc($stockTotalExtra) ?></span>
-            <?php endif; ?>
-        </div>
-
-        <div class="inv-kpi">
-            <span class="inv-kpi-etiqueta">Estado</span>
-            <span class="inv-kpi-valor" style="font-size:16px;">
-                <span class="inv-estado <?= $claseEstado($producto['estado_stock'] ?? '') ?>">
-                    <?= esc($producto['estado_stock'] ?? '') ?>
-                </span>
-            </span>
-        </div>
-
-        <div class="inv-kpi">
-            <span class="inv-kpi-etiqueta">Variantes</span>
-            <span class="inv-kpi-valor"><?= count($variantes) ?></span>
-        </div>
-
-        <div class="inv-kpi">
-            <span class="inv-kpi-etiqueta">Presentaciones</span>
-            <span class="inv-kpi-valor"><?= $cantidadPresentaciones ?></span>
-        </div>
-    </section>
-
-    <!-- VARIANTES -->
-    <?php foreach ($variantes as $indice => $variante): ?>
-
-        <?php
-            $nombreVariante = trim(implode(' · ', array_filter([
-                $variante['nombre_marca'] ?? '',
-                $variante['nombre_color'] ?? '',
-            ])));
-
-            [$stockTexto, $stockExtra] = $formatearStock($variante['stock_actual'] ?? 0);
-            $presentacionesVariante = $variante['presentaciones'] ?? [];
-            $atributosVariante = $variante['atributos'] ?? [];
-        ?>
-
-        <section class="inv-card">
-
-            <div class="inv-var-cab">
-                <div>
-                    <h3>
-                        Variante <?= $indice + 1 ?>
-                        <?= $nombreVariante !== '' ? '— ' . esc($nombreVariante) : '' ?>
-                    </h3>
-
-                    <?php if (!empty($variante['codigo_variante'])): ?>
-                        <span class="inv-codigo"><?= esc($variante['codigo_variante']) ?></span>
-                    <?php endif; ?>
-
-                    <?php if (!empty($variante['descripcion_variante'])): ?>
-                        <span class="inv-prod-sub"><?= esc($variante['descripcion_variante']) ?></span>
-                    <?php endif; ?>
-                </div>
-
-                <div class="inv-var-stock">
-                    <span class="inv-stock"><?= esc($stockTexto) ?> <?= esc($abreviatura) ?></span>
-                    <?php if ($stockExtra !== ''): ?>
-                        <span class="inv-stock-extra">= <?= esc($stockExtra) ?></span>
-                    <?php endif; ?>
-                    <span class="inv-estado <?= $claseEstado($variante['estado_stock'] ?? '') ?>">
-                        <?= esc($variante['estado_stock'] ?? '') ?>
-                    </span>
-                </div>
+    <section class="tarjeta-sistema mb-4">
+        <div class="tarjeta-cabecera">
+            <div class="tarjeta-icono"><i class="bi bi-layers"></i></div>
+            <div>
+                <h2>Variantes y presentaciones</h2>
+                <p>Desglose de existencias, atributos específicos y precios de venta.</p>
             </div>
+        </div>
 
-            <?php if (!empty($atributosVariante)): ?>
-                <div class="inv-atributos-lista" style="margin-bottom:16px;">
-                    <?php foreach ($atributosVariante as $atributo): ?>
-                        <?php if (!is_array($atributo) || $valorAtributo($atributo) === '') { continue; } ?>
-                        <div class="inv-atributo">
-                            <span><?= esc($nombreAtributo($atributo)) ?></span>
-                            <?= esc($valorAtributo($atributo)) ?>
+        <?php if (!empty($variantes)): ?>
+            <div class="inv-variantes-detalle">
+                <?php foreach ($variantes as $idx => $v): ?>
+                    <?php
+                    $stockVar = rtrim(rtrim(number_format((float) ($v['stock'] ?? 0), 2, ',', '.'), '0'), ',');
+                    $tituloVar = trim(implode(' · ', array_filter([
+                        $v['nombre_marca'] ?? '',
+                        $v['nombre_color'] ?? '',
+                        !empty($v['codigo_variante']) ? 'Cód. ' . $v['codigo_variante'] : '',
+                    ])));
+                    $atributos = $v['atributos'] ?? [];
+                    $presVar   = $v['presentaciones'] ?? [];
+                    ?>
+                    <article class="inv-variante">
+                        <div class="inv-variante-cab">
+                            <div>
+                                <strong class="inv-variante-titulo">
+                                    Variante <?= $idx + 1 ?><?= $tituloVar !== '' ? ' — ' . esc($tituloVar) : '' ?>
+                                </strong>
+                                <?php if (!empty($v['descripcion_variante'])): ?>
+                                    <small class="d-block texto-suave"><?= esc($v['descripcion_variante']) ?></small>
+                                <?php endif; ?>
+                            </div>
+                            <span class="estado-badge estado-bordo">Stock: <?= esc($stockVar) ?> <?= esc($abrev) ?></span>
                         </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
 
-            <?php if (!empty($presentacionesVariante)): ?>
-                <div class="inv-tabla-wrap">
-                    <table class="inv-tabla" style="min-width:480px;">
+                        <?php if (!empty($atributos)): ?>
+                            <div class="inv-atributos-lista mb-3">
+                                <?php foreach ($atributos as $attr): ?>
+                                    <?php if (($attr['valor'] ?? '') !== ''): ?>
+                                        <span class="estado-badge estado-rosa">
+                                            <?= esc($attr['nombre_atributo']) ?>: <strong><?= esc($attr['valor']) ?></strong>
+                                        </span>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($presVar)): ?>
+                            <div class="tabla-contenedor">
+                                <table class="tabla-sistema">
+                                    <thead>
+                                        <tr>
+                                            <th>Presentación</th>
+                                            <th class="num">Equivalencia</th>
+                                            <th class="num">Precio venta</th>
+                                            <th>Contenido variable</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($presVar as $p): ?>
+                                            <?php $fac = rtrim(rtrim(number_format((float) ($p['factor_conversion'] ?? 0), 4, ',', '.'), '0'), ','); ?>
+                                            <tr>
+                                                <td><strong><?= esc($p['nombre_presentacion']) ?></strong></td>
+                                                <td class="num"><?= esc($fac) ?> <?= esc($abrev) ?></td>
+                                                <td class="num"><strong><?= esc(formatear_gs($p['precio_venta'] ?? 0)) ?></strong></td>
+                                                <td><?= !empty($p['permite_contenido_variable']) ? 'Sí' : 'No' ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php else: ?>
+                            <p class="texto-suave mb-0">Sin presentaciones registradas para esta variante.</p>
+                        <?php endif; ?>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($presentacionesSinVariante)): ?>
+            <div class="inv-variante mt-3">
+                <div class="inv-variante-cab">
+                    <strong class="inv-variante-titulo">Presentaciones generales (sin variante)</strong>
+                    <?php if ($stockHistorico != 0.0): ?>
+                        <span class="estado-badge estado-neutro">Stock histórico: <?= esc((string) $stockHistorico) ?> <?= esc($abrev) ?></span>
+                    <?php endif; ?>
+                </div>
+                <div class="tabla-contenedor">
+                    <table class="tabla-sistema">
                         <thead>
                             <tr>
                                 <th>Presentación</th>
-                                <th class="num">Equivale a</th>
-                                <th class="num">Precio de venta</th>
+                                <th class="num">Equivalencia</th>
+                                <th class="num">Precio venta</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($presentacionesVariante as $p): ?>
+                            <?php foreach ($presentacionesSinVariante as $ps): ?>
                                 <tr>
-                                    <td><?= esc($p['nombre_presentacion']) ?></td>
-                                    <td class="num"><?= esc($factor($p['factor_conversion'])) ?> <?= esc($abreviatura) ?></td>
-                                    <td class="num">₲ <?= number_format((float) $p['precio_venta'], 0, ',', '.') ?></td>
+                                    <td><strong><?= esc($ps['nombre_presentacion']) ?></strong></td>
+                                    <td class="num"><?= esc(rtrim(rtrim(number_format((float) ($ps['factor_conversion'] ?? 0), 4, ',', '.'), '0'), ',')) ?> <?= esc($abrev) ?></td>
+                                    <td class="num"><strong><?= esc(formatear_gs($ps['precio_venta'] ?? 0)) ?></strong></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-            <?php else: ?>
-                <div class="inv-vacio">Esta variante todavía no tiene presentaciones. Agregalas desde "Editar producto".</div>
-            <?php endif; ?>
-
-        </section>
-
-    <?php endforeach; ?>
-
-    <?php if (empty($variantes)): ?>
-        <section class="inv-card">
-            <div class="inv-vacio">Este producto no tiene variantes registradas.</div>
-        </section>
-    <?php endif; ?>
-
-    <!-- PRESENTACIONES GENERALES / HISTÓRICO -->
-    <?php if (!empty($presentacionesSinVariante) || $stockHistorico != 0): ?>
-        <section class="inv-card">
-            <div class="inv-card-cab">
-                <div>
-                    <h2>Registros sin variante</h2>
-                    <p>Datos anteriores que no están asociados a una variante.</p>
-                </div>
             </div>
+        <?php endif; ?>
 
-            <?php if ($stockHistorico != 0): ?>
-                <?php [$histTexto] = $formatearStock($stockHistorico); ?>
-                <p>Stock histórico: <strong><?= esc($histTexto) ?> <?= esc($abreviatura) ?></strong></p>
-            <?php endif; ?>
+        <?php if (empty($variantes) && empty($presentacionesSinVariante)): ?>
+            <div class="estado-vacio"><p>Este producto no tiene variantes ni presentaciones cargadas.</p></div>
+        <?php endif; ?>
+    </section>
 
-            <?php if (!empty($presentacionesSinVariante)): ?>
-                <div class="inv-chips">
-                    <?php foreach ($presentacionesSinVariante as $p): ?>
-                        <span class="inv-chip">
-                            <strong><?= esc($p['nombre_presentacion']) ?></strong>
-                            (<?= esc($factor($p['factor_conversion'])) ?> <?= esc($abreviatura) ?>)
-                            ₲<?= number_format((float) $p['precio_venta'], 0, ',', '.') ?>
-                        </span>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </section>
-    <?php endif; ?>
-
-    <!-- ÚLTIMOS MOVIMIENTOS -->
-    <section class="inv-card">
-        <div class="inv-card-cab">
+    <section class="tarjeta-sistema">
+        <div class="tarjeta-cabecera">
+            <div class="tarjeta-icono"><i class="bi bi-clock-history"></i></div>
             <div>
                 <h2>Últimos movimientos</h2>
-                <p>Entradas por compras y salidas por ventas, en <?= esc($abreviatura ?: 'la unidad de control') ?>.</p>
+                <p>Registros recientes asociados a este producto.</p>
             </div>
         </div>
 
         <?php if (!empty($movimientos)): ?>
-            <div class="inv-tabla-wrap">
-                <table class="inv-tabla" style="min-width:520px;">
+            <div class="tabla-contenedor">
+                <table class="tabla-sistema">
                     <thead>
                         <tr>
                             <th>Fecha</th>
@@ -293,38 +195,31 @@ $cantidadPresentaciones = count($producto['presentaciones'] ?? []);
                     <tbody>
                         <?php foreach ($movimientos as $mov): ?>
                             <?php
-                                $esEntrada = strtolower((string) $mov['tipo_movimiento']) === 'entrada';
-                                $detalleMov = trim(implode(' · ', array_filter([
-                                    $mov['nombre_marca'] ?? '',
-                                    $mov['nombre_color'] ?? '',
-                                    $mov['codigo_variante'] ?? '',
-                                ])));
-                                [$cantidadTexto] = $formatearStock($mov['cantidad']);
+                            $esEnt = strtolower((string) ($mov['tipo_movimiento'] ?? '')) === 'entrada';
+                            $varTxt = implode(' · ', array_filter([
+                                $mov['nombre_marca'] ?? '',
+                                $mov['nombre_color'] ?? '',
+                                !empty($mov['codigo_variante']) ? 'Cód. ' . $mov['codigo_variante'] : '',
+                            ]));
+                            $cantMov = rtrim(rtrim(number_format((float) ($mov['cantidad'] ?? 0), 2, ',', '.'), '0'), ',');
                             ?>
                             <tr>
-                                <td><?= esc(date('d/m/Y', strtotime($mov['fecha']))) ?></td>
-                                <td><?= $detalleMov !== '' ? esc($detalleMov) : '<span class="inv-prod-sub">—</span>' ?></td>
+                                <td><?= !empty($mov['fecha']) ? esc(date('d/m/Y', strtotime($mov['fecha']))) : '—' ?></td>
+                                <td><?= $varTxt !== '' ? esc($varTxt) : '<span class="texto-suave">General</span>' ?></td>
                                 <td>
-                                    <span class="<?= $esEntrada ? 'inv-mov-entrada' : 'inv-mov-salida' ?>">
-                                        <?= $esEntrada ? 'Entrada' : 'Salida' ?>
+                                    <span class="estado-badge <?= $esEnt ? 'estado-ok' : 'estado-alerta' ?>">
+                                        <?= esc(ucfirst((string) $mov['tipo_movimiento'])) ?>
                                     </span>
                                 </td>
-                                <td class="num">
-                                    <span class="<?= $esEntrada ? 'inv-mov-entrada' : 'inv-mov-salida' ?>">
-                                        <?= $esEntrada ? '+' : '−' ?><?= esc($cantidadTexto) ?> <?= esc($abreviatura) ?>
-                                    </span>
-                                </td>
+                                <td class="num"><strong><?= $esEnt ? '+' : '-' ?><?= esc($cantMov) ?> <?= esc($abrev) ?></strong></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
         <?php else: ?>
-            <div class="inv-vacio">Todavía no hay movimientos. El stock se carga al registrar una compra.</div>
+            <div class="estado-vacio"><p>Todavía no se registraron movimientos para este producto.</p></div>
         <?php endif; ?>
     </section>
 
-</div>
-
-</body>
-</html>
+<?= view('layouts/_pie') ?>
